@@ -27,7 +27,7 @@ function projection(s){
  const teams=[s.league.team1,s.league.team2];
  const identity=t=>`<div class="projection-identity">${logo(t)}<h2>${esc(t.name)}</h2><span>${num(t.points)} POINT NU</span></div>`;
  const result=(t,outcome)=>{const x=p.teams.find(x=>x.id===t.id)[outcome];return `<div class="projection-result"><strong>${place(x)}</strong><span>${x.points} <small>POINT</small></span></div>`;};
- return `<div class="projection-comparison">${identity(teams[0])}<div class="projection-results"><div class="projection-column-label">MULIG PLACERING</div>${[['win','SEJR'],['loss','NEDERLAG']].map(([key,label])=>`<div class="projection-row">${result(teams[0],key)}<span class="projection-outcome">${label}</span>${result(teams[1],key)}</div>`).join('')}</div>${identity(teams[1])}</div><p class="projection-note">Øvrige resultater uændret · Pointlighed uden tiebreak</p>`;
+ return `<div class="projection-comparison">${identity(teams[0])}<div class="projection-results"><div class="projection-column-label">MULIG PLACERING</div>${[['win','SEJR'],['loss','NEDERLAG']].map(([key,label])=>`<div class="projection-row">${result(teams[0],key)}<span class="projection-outcome">${label}</span>${result(teams[1],key)}</div>`).join('')}</div>${identity(teams[1])}</div><p class="projection-note">Øvrige resultater uændret · Interval ved mapscore eller tiebreak</p>`;
 }
 export function pauseGraphic(s,cue,now,bus){
  if(!s.production||!s.league)return null;

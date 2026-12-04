@@ -46,7 +46,7 @@ Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer s
 
 Et klik på et enkelt indslag klargør en fast grafik i preview og slår rotation fra i dette preview. Den igangværende programrotation fortsætter indtil næste TAKE. Alle OBS-klienter deler samme rotationsstart. Timerknapper styrer program direkte; TAKE nulstiller timeren til den valgte varighed.
 
-Scenarier giver **3 point for sejr, foreløbigt 0 for nederlag**. Begge modstanderes point ændres i beregningen, øvrige hold fastholdes. Ved pointlighed vises et placeringsinterval, da tiebreak afventes. Afsluttede kampe får ikke lagt point til igen.
+Scenarier giver **3 point for sejr og 0 for nederlag**. Regel 6.5 afgør pointlighed: to hold sammenlignes på indbyrdes opgør, tre eller flere på en intern pointstilling. Derefter bruges samlet map-difference fra alle afsluttede kampserier. Når en gruppe deles, starter de resterende pointlige hold forfra med indbyrdes opgør/intern stilling. Uafgjorte grupper vises som interval; administratorerne fastsætter tiebreaker-kampe. Alle mulige slutscorer medregnes (fx 2–0 og 2–1 i BO3), begrænset af allerede spillede maps. Derfor kan et interval også skyldes den endnu ukendte mapscore. Øvrige kampe fastholdes, og afsluttede kampe får ikke point igen. Manglende mapresultater giver ingen projektion. Den almindelige stillingsgrafik viser fortsat placeringerne fra Google Sheets.
 
 **Studio:** Et transparent lag til kamerabilledet med live draft, holdkort, kampbar eller rent kamera. Vælg grafik → kontrollér preview → TAKE. Live picks og bans fortsætter efter TAKE, men skifter aldrig automatisk grafik. Holdnavne og logoer kommer fra Setup. Hold 1 sættes som blue side; **Byt blue / red side** korrigerer sidefordelingen i preview og kræver TAKE. Draft-slotnumre er pick-slots, ikke bekræftede spillerroller.
 
@@ -149,4 +149,4 @@ GitHub Actions kører test og syntakskontrol ved push og pull requests.
 
 ### Grafikkomposition
 
-Pausegrafikker bruger Sharks blå baggrund, logoer og cyan accent. Stillinger og program står i åbne rækker; holdkort viser holdmærke og rolle/navn uden tomme portrætfelter. “På spil” sammenligner mulige placeringer ved sejr/nederlag. Placeringsintervallet angiver pointlighed uden en fastlagt tiebreaker. Studio har en samlet transparent grafikflade med navnestriber og championbilleder.
+Pausegrafikker bruger Sharks blå baggrund, logoer og cyan accent. Stillinger og program står i åbne rækker; holdkort viser holdmærke og rolle/navn uden tomme portrætfelter. “På spil” sammenligner mulige placeringer ved sejr/nederlag. Placeringsintervallet angiver variation mellem mulige mapscorer eller en pointlighed, som regel 6.5 ikke afgør. Studio har en samlet transparent grafikflade med navnestriber og championbilleder.

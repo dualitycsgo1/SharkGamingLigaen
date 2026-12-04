@@ -17,7 +17,7 @@ test('Setup atomically stages both sources without changing program; TAKE starts
  assert.throws(()=>setupProduction(next,request,league()),/ændret/);assert.throws(()=>setupProduction(initial,{...request,draftUrl:'https://example.com/draft/test'},league()),/drafter/);
 });
 test('Projection changes both opponents, gives tie intervals and does not double-count completed matches',()=>{
- const l=league(),m=l.matches[0],p=projections(l,m);assert.equal(p.teams[0].win.points,3);assert.deepEqual(p.teams[0].win,{points:3,min:1,max:1});assert.deepEqual(p.teams[0].loss,{points:0,min:2,max:10});assert.equal(projections(l,{...m,completed:true}).available,false);l.teams[0].points=null;assert.equal(projections(l,m).available,false);
+ const l=league(),m=l.matches[0],p=projections(l,m);assert.equal(p.teams[0].win.points,3);assert.deepEqual(p.teams[0].win,{points:3,min:1,max:1});assert.deepEqual(p.teams[0].loss,{points:0,min:10,max:10});assert.equal(projections(l,{...m,completed:true}).available,false);l.teams[0].points=null;assert.equal(projections(l,m).available,false);
 });
 test('Today uses Danish calendar day and excludes the selected match',()=>{
  assert.equal(danishDate(Date.parse('2026-12-06T23:30:00Z')),'07-12-2026');const l=league(),m=l.matches[0];const ctx=productionContext(l,m,Date.parse('2026-12-07T23:30:00Z'));assert.equal(ctx.date,'08-12-2026');assert.equal(ctx.today.length,1);assert.notEqual(ctx.today[0].id,m.id);
