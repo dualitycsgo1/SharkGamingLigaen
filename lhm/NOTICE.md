@@ -8,6 +8,12 @@ Bundled Socket.IO client 2.4.0 and its dependencies retain their license comment
 in hud.js.LEGAL.txt (when emitted by esbuild) or hud.js. Socket.IO: MIT,
 copyright Guillermo Rauch and contributors. See lhm/package-lock.json for exact dependencies.
 
+The legacy parseuri dependency is replaced by the private MIT-licensed
+@sharkgamingligaen/parseuri-compat adapter, using the platform URL parser.
+Interface attribution: Gal Koren and Steven Levithan; the retained MIT notice
+is included as licenses/parseuri-compat.txt in the HUD ZIP. Source and details
+are in lhm/vendor/parseuri-compat/ in the repository.
+
 Shark brand assets: supplied by the production owner.
 League of Legends role icons: copyright Riot Games; see assets/roles/NOTICE.md.
 League of Legends objective icons: original Riot game/client assets distributed

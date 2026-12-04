@@ -101,8 +101,8 @@ test('Transport errors, idle timeout and a hard one-second deadline reject',asyn
  const stalled=transport({stall:true});await assert.rejects(fetchLiveClientData({request:stalled.request}),/timed out/);assert.equal(stalled.calls[0].req.destroyed,true);
 });
 
-async function route(bridge,{address='127.0.0.1',origin,host='localhost:3000',path='/api/lol/player-stats',method='GET'}={}){
- const req=new EventEmitter();req.method=method;req.headers={host,...(origin?{origin}:{})};req.socket={remoteAddress:address};
+async function route(bridge,{address='127.0.0.1',origin,host='localhost:3000',path='/api/lol/player-stats',method='GET',headers={}}={}){
+ const req=new EventEmitter();req.method=method;req.headers={host,...(origin?{origin}:{}),...headers};req.socket={remoteAddress:address};
  const result={headers:{}};const res={setHeader:(key,value)=>{result.headers[key]=value;}};
  result.handled=await bridge.route(req,res,new URL(path,'http://localhost:3000'),null,(_res,status,data)=>{result.status=status;result.data=data;});return result;
 }
@@ -122,8 +122,12 @@ test('Player-stat route permits loopback and existing LHM origins only',async()=
   for(const origin of ['https://evil.example','http://localhost:13490','null','not a URL']){
    const before=reads;assert.equal((await route(bridge,{origin})).status,403);assert.equal(reads,before);
   }
+  for(const header of ['forwarded','x-forwarded-for','x-real-ip'])for(const value of ['203.0.113.12','127.0.0.1','']){
+   const before=reads;assert.equal((await route(bridge,{headers:{[header]:value}})).status,403);assert.equal(reads,before);
+  }
   assert.equal((await route(bridge,{method:'POST'})).status,404);
   const metadata=await route(bridge,{path:'/api/lol/state',address:'192.168.1.2'});assert.equal(metadata.status,200);assert.equal(metadata.data.context,null);assert.equal('players' in metadata.data,false);
+  assert.equal((await route(bridge,{path:'/api/lol/state',headers:{'x-forwarded-for':'203.0.113.12'}})).status,200);
  }finally{bridge.close();}
 });
 
@@ -137,5 +141,6 @@ test('HTTP proxy returns filtered data or 503 without leaking errors or stale st
   fail=true;await new Promise(resolve=>setTimeout(resolve,260));
   response=await fetch(url,{headers:{Origin:'http://localhost:1349'}});assert.equal(response.status,503);assert.equal(response.headers.get('cache-control'),'no-store');assert.deepEqual(await response.json(),{error:'LoL-spillerstatistik er ikke tilgængelig'});
   response=await fetch(url,{headers:{Origin:'https://evil.example'}});assert.equal(response.status,403);
+  response=await fetch(url,{headers:{Origin:'http://localhost:1349','X-Forwarded-For':'203.0.113.12',Forwarded:'for=203.0.113.12;proto=https'}});assert.equal(response.status,403);
  }finally{bridge.close();await new Promise(resolve=>server.close(resolve));}
 });

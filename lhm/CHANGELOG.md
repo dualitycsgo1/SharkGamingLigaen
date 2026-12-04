@@ -1,5 +1,15 @@
 # LHM HUD ændringer
 
+## 1.2.2 · 4. december 2026
+
+- Globale LHM-genveje Ctrl+Alt+F1–F5 til scoreboard, draft, hele HUD'en, spillerpaneler og partnerlogoer. Kombinationerne kan ændres i LHM. Ændring af URL-/uændrede panelindstillinger nulstiller ikke aktive genvejsvalg.
+- Sikkerhedsrettelse: kampnummer fra metadata vises kun som tal, og serieformat kan ikke skabe ubundne arrays. Serverens tilsvarende BO-beregning er også afgrænset.
+- Den kendte ReDoS-afhængighed `parseuri` er erstattet af en lokal adapter med native `URL`, længdegrænse og regressionstests. Socket.IO 2-kompatibilitet med LHM er bevaret; rene `npm ci`-installationer og både polling- og WebSocket-forbindelser verificeres.
+- Node-serverens live-streams begrænser ventende data til langsomme klienter. Lokal spillerstatistik afviser proxy-markerede requests; en offentlig proxy skal selv blokere statistik-endpointet.
+- Workerens netværksadgang er begrænset, og CI kontrollerer nu kendte dependency-sårbarheder. Se repoets README for omfang og testbegrænsninger.
+
+Verificeret med 119 tests, syntakskontrol, ren HUD-installation, 0 dependency-advarsler for HUD/worker og lokale LHM-protokolforbindelser. Native HUD-import og tastetryk under spillet foretages af produceren.
+
 ## 1.2.1 · 4. december 2026
 
 - Rettet gentagne drake-popups: LHM's separate draketæller bruges frem for længden af OCR-ikonlisten. Et falsk Ocean-ikon med `dragonCount: 0` kan ikke udløse en hændelse.

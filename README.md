@@ -146,7 +146,29 @@ npm run check  # syntakskontrol
 npm run dev    # genstart Node ved serverændringer; genindlæs browseren manuelt
 ```
 
-GitHub Actions kører test og syntakskontrol ved push og pull requests.
+GitHub Actions kører test, syntakskontrol, HUD-build og `npm audit` for HUD- og worker-afhængigheder ved push og pull requests. Jobbet har kun læseadgang til repoets indhold; nye moderate eller alvorligere dependency-advarsler får kontrollen til at fejle.
+
+### Sikkerhedsgennemgang · 4. december 2026
+
+Alle 184 repo-filer, inklusive release-ZIP, matchede GitHub ved gennemgangens start. Server, HUD, browserudvidelse, worker, dependencies og Git-historik blev gennemgået. Ingen aktuelle konfigurationsnøgler eller de scannede kendte credential-formater blev fundet i historikkens 290 blobs og 157 ZIP-indholdsfiler. `.env`, `.data` og installerede dependencies er ikke publiceret.
+
+Følgende fund er rettet i denne udgave:
+
+- BO-format fra Sheets kunne skabe ubundne beregninger på serveren og for store arrays i HUD'en. Kun BO1/3/5/7/9 bruges nu til beregning; ugyldige formater giver ingen resultatprojektion.
+- HUD'ens kampnummer accepterer kun tal. Et manipuleret metadata-endpoint kan ikke længere indsætte HTML gennem dette felt.
+- Langsomme SSE-klienter har højst én ventende snapshot og afbrydes efter 15 sekunder uden fremdrift. Heartbeats kan ikke overskrive ventende kampdata.
+- Den gamle `parseuri`-parser med [CVE-2024-36751](https://github.com/advisories/GHSA-6fx8-h7jm-663j) er erstattet af en [lokal kompatibilitetsadapter](lhm/vendor/parseuri-compat/README.md) baseret på native `URL`. Socket.IO 2-protokollen er bevaret og testet mod lokal LHM. Det er vores egen adapter, ikke en ny upstream-version.
+- Workerens HTTP- og WebSocket-requests begrænses til HTTPS/WSS på `drafter.lol:443`, også i iframes. Popups, andre hosts og HTTP-redirects blokeres. Den begrænsning kan blokere legitime nye CDN-afhængigheder eller streaming; en live Drafter-session er fortsat ikke verificeret. En 8 MiB leveringsgrænse er ikke et hårdt hukommelsesloft, da Playwright buffer responsen først. Fuld DNS/WebRTC-/ressourceisolation kræver netværks- og containergrænser.
+
+Statistik-endpointet afviser både eksterne forbindelser og requests med `Forwarded`, `X-Forwarded-For` eller `X-Real-IP`. En transparent lokal proxy uden disse headers kan ikke skelnes fra en lokal klient. En offentlig reverse proxy på observer-pc'en skal derfor **blokere `/api/lol/player-stats`**. Eksempel for Nginx:
+
+```nginx
+location = /api/lol/player-stats { return 404; }
+```
+
+Auth-, Origin-/Host- og traversal-kontroller blev afprøvet i isolerede servere; ingen omgåelse blev bekræftet. Publiceret state og output er fortsat bevidst offentligt, som beskrevet under netværksopsætning. Gennemgangen omfatter ikke en faktisk VPS/reverse proxy, containerimage-scanning eller en garanti mod ukendte sårbarheder. Versionshistorik og tests erstatter ikke de beskyttelser, der skal være på den konkrete host.
+
+Efter rettelserne og de nye HUD-genveje består 119 automatiske tests og syntakskontrollen. `npm audit` rapporterer 0 kendte sårbarheder for både HUD og worker, inklusive deres transitive dependencies. Det er en datobundet kontrol, ikke en garanti om fremtidige advisories eller fejlfri kode.
 
 ### Grafikkomposition
 
@@ -168,4 +190,4 @@ Eksisterende gemte produktioner opgraderes automatisk med den nye kilde.
 
 [Download LoL-HUD ZIP](releases/SharkGamingLigaen-LoL-HUD.zip) · [Import og spillerparring](lhm/README.md). Live-kampdata kommer direkte fra LHM; streamserveren leverer spiller- og holdmetadata fra den gennemførte Setup. HUD'ens aktive kamp gemmes uafhængigt af preview, program og blackout. Ny Setup opdaterer HUD'en med det samme. Native import og visning med kampur og guld er verificeret i LHM 7.1.1.
 
-HUD 1.2.1 indeholder originale LoL-objective-ikoner, drake-typer, guldforskel og animationer på 7 sekunder ved nye objectives. Allerede registrerede objectives gentages ikke ved ustabile OCR-tællere. Scoreboardet viser spejlede holdtabeller med rolle, champion, level og K/D/A/CS fra Riots originale spillerdata via den lokale Node-server. Serveren skal derfor køre på observer-pc'en; kampmetadata kan fortsat komme fra en VPS. Logoet er placeret over minimappet, og live-opdateringer genbruger billederne for at undgå blink. Sidepaneler viser champions, nicks, valgte summoner spells og respawn-timere. En fast boks øverst til venstre roterer de tre partnerlogoer. Spell-cooldowns og HP/mana findes ikke i det aktuelle feed. Genstart hele LHM efter en HUD-opdatering, så gamle cachede filer erstattes. [Ændringer og teststatus](lhm/CHANGELOG.md).
+HUD 1.2.2 indeholder originale LoL-objective-ikoner, drake-typer, guldforskel og animationer på 7 sekunder ved nye objectives. Allerede registrerede objectives gentages ikke ved ustabile OCR-tællere. Scoreboardet viser spejlede holdtabeller med rolle, champion, level og K/D/A/CS fra Riots originale spillerdata via den lokale Node-server. Serveren skal derfor køre på observer-pc'en; kampmetadata kan fortsat komme fra en VPS. Logoet er placeret over minimappet, og live-opdateringer genbruger billederne for at undgå blink. Sidepaneler viser champions, nicks, valgte summoner spells og respawn-timere. En fast boks øverst til venstre roterer de tre partnerlogoer. Spell-cooldowns og HP/mana findes ikke i det aktuelle feed. Genstart hele LHM efter en HUD-opdatering, så gamle cachede filer erstattes. [Ændringer og teststatus](lhm/CHANGELOG.md).

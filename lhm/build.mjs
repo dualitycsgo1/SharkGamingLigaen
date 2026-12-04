@@ -15,6 +15,8 @@ for(const group of ['objectives','spells','partners']){
  for(const name of readdirSync(resolve(root,'hud/assets',group)))copyFileSync(resolve(root,'hud/assets',group,name),resolve(out,'assets',group,name));
 }
 copyFileSync(resolve(root,'NOTICE.md'),resolve(out,'NOTICE.md'));
+mkdirSync(resolve(out,'licenses'),{recursive:true});
+copyFileSync(resolve(root,'vendor/parseuri-compat/LICENSE'),resolve(out,'licenses/parseuri-compat.txt'));
 copyFileSync(resolve(root,'README.md'),resolve(out,'README.md'));
 const files={};function collect(dir){for(const name of readdirSync(dir,{withFileTypes:true})){const path=resolve(dir,name.name);if(name.isDirectory())collect(path);else files[relative(out,path).replaceAll('\\','/')]=new Uint8Array(readFileSync(path));}}collect(out);
 const zipped=zipSync(files,{level:9}),entries=unzipSync(zipped);

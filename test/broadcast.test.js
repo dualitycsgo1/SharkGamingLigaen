@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {Worker} from 'node:worker_threads';
 import {defaults,apply} from '../lib/state.js';
 import {parseLeague} from '../lib/leagues.js';
 import {setupProduction,projections,productionContext,danishDate} from '../lib/broadcast.js';
@@ -18,6 +19,29 @@ test('Setup atomically stages both sources without changing program; TAKE starts
 });
 test('Projection changes both opponents, gives tie intervals and does not double-count completed matches',()=>{
  const l=league(),m=l.matches[0],p=projections(l,m);assert.equal(p.teams[0].win.points,3);assert.deepEqual(p.teams[0].win,{points:3,min:1,max:1});assert.deepEqual(p.teams[0].loss,{points:0,min:10,max:10});assert.equal(projections(l,{...m,completed:true}).available,false);l.teams[0].points=null;assert.equal(projections(l,m).available,false);
+});
+test('Projection accepts only bounded BO formats and never invents results for invalid scores',()=>{
+ const l=league(),m=l.matches[0];
+ for(const format of ['BO1','BO3','BO5','BO7','BO9']){
+  const result=projections(l,{...m,format,score1:0,score2:0,completed:false});assert.equal(result.available,true);
+  assert.ok(result.teams.every(team=>['win','loss'].every(outcome=>Number.isFinite(team[outcome].min)&&Number.isFinite(team[outcome].max))));
+ }
+ for(const format of ['BO0','BO2','BO10','BO11','BO3.0','BO3e9','best of 3','BO3 trailing','',null,3]){
+  const result=projections(l,{...m,format});assert.equal(result.available,false);assert.match(result.reason,/Kampformatet/);assert.equal(result.teams,undefined);
+ }
+ for(const score1 of [-1,0.5,2,Infinity])assert.equal(projections(l,{...m,format:'BO3',score1,score2:0,completed:false}).available,false);
+});
+test('An enormous upstream BO format returns unavailable within a bounded worker',async()=>{
+ const moduleUrl=new URL('../lib/broadcast.js',import.meta.url).href;
+ const worker=new Worker(`const {parentPort,workerData}=require('node:worker_threads');import(workerData).then(({projections})=>parentPort.postMessage(projections({teams:[],matches:[]},{format:'BO99999999999',completed:false})));`,{eval:true,execArgv:[],workerData:moduleUrl,resourceLimits:{maxOldGenerationSizeMb:32}});
+ try{
+  const result=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('Projection did not reject an unbounded BO format')),2000);
+   worker.once('message',value=>{clearTimeout(timer);resolve(value);});worker.once('error',error=>{clearTimeout(timer);reject(error);});
+   worker.once('exit',code=>{if(code!==0){clearTimeout(timer);reject(Error('Projection worker exited '+code));}});
+  });
+  assert.equal(result.available,false);assert.match(result.reason,/Kampformatet/);
+ }finally{await worker.terminate();}
 });
 test('Today uses Danish calendar day and excludes the selected match',()=>{
  assert.equal(danishDate(Date.parse('2026-12-06T23:30:00Z')),'07-12-2026');const l=league(),m=l.matches[0];const ctx=productionContext(l,m,Date.parse('2026-12-07T23:30:00Z'));assert.equal(ctx.date,'08-12-2026');assert.equal(ctx.today.length,1);assert.notEqual(ctx.today[0].id,m.id);

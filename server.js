@@ -1,5 +1,6 @@
 import {createLolBridge} from './lib/lol-http.js';
 import {migrateLolMatch} from './lib/lol.js';
+import {createSseClient} from './lib/sse.js';
 import {interviewScene} from './lib/interview.js';
 import {championImages} from './lib/champion-images.js';
 import {spawn} from 'node:child_process';
@@ -31,7 +32,7 @@ let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',
 const clients=new Set();
 const lol=createLolBridge({dir,getState:()=>state});
 const equal=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y);};
-function broadcast(){lol.publish();const message=`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
+function broadcast(){lol.publish();const message=`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`;for(const c of clients)c.send(message);}
 function save(next){writeFileSync(stateFile+'.tmp',JSON.stringify(next));renameSync(stateFile+'.tmp',stateFile);state=next;broadcast();}
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>65536)throw Object.assign(Error('Request for stor'),{status:413});}try{return JSON.parse(raw);}catch{throw Error('Ugyldig JSON');}}
@@ -49,8 +50,9 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&championPath){const data=await getChampionImage(championPath[1],championPath[2]);res.writeHead(200,{'Content-Type':championPath[2]==='portrait'?'image/jpeg':'image/png','Cache-Control':'public, max-age=86400'});res.end(data);return;}
   if(req.method==='GET'&&url.pathname==='/api/state')return json(res,200,{...state,worker,serverTime:Date.now(),protected:!!controlToken});
   if(req.method==='GET'&&url.pathname==='/api/events'){
-   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});clients.add(res);res.write(`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`);
-   const keep=setInterval(()=>res.write(': keepalive\n\n'),15000);req.on('close',()=>{clearInterval(keep);clients.delete(res);});return;
+   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
+   let keep;const client=createSseClient(res,{onClose:()=>{clearInterval(keep);clients.delete(client);}});clients.add(client);
+   keep=setInterval(()=>client.heartbeat(': keepalive\n\n'),15000);keep.unref();client.send(`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`);return;
   }
   if(req.method==='POST'&&url.pathname==='/api/worker-status'){if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});const b=await body(req);if(!['idle','starting','opening','connected','waiting','retrying','blocked'].includes(b.status))throw Error('Ukendt workerstatus');worker={enabled:true,status:b.status,updatedAt:Date.now()};broadcast();return json(res,200,{ok:true});}
   if(req.method==='GET'&&url.pathname==='/api/bridge-config'){if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});return json(res,200,{room:state.setup?.room||'',game:state.setup?.game||1});}
@@ -111,4 +113,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
 });
 server.listen(port,host,()=>{console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame · /output/interview`);if(workerEnabled){workerProcess=spawn(process.execPath,[resolve(root,'worker/run.mjs')],{cwd:root,env:{PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH||resolve(root,'.data/browsers'),SHARK_SERVER:`http://${host==='::1'?'[::1]':'127.0.0.1'}:${server.address().port}`,BRIDGE_TOKEN:bridgeToken},stdio:['ignore','ignore','pipe']});workerProcess.stderr.on('data',()=>{worker.status='retrying';broadcast();});workerProcess.on('exit',()=>{worker.status='stopped';broadcast();});}});
-function shutdown(){lol.close();workerProcess?.kill('SIGTERM');for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
+function shutdown(){lol.close();workerProcess?.kill('SIGTERM');for(const c of clients)c.close();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

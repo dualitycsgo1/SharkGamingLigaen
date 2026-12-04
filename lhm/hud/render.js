@@ -7,6 +7,11 @@ import {renderPlayerPanels} from './player-panels.js';
 import {renderPartners} from './partners.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=v=>typeof v==='number'&&Number.isFinite(v)?Math.floor(v):'—';
+const seriesWins=format=>{
+ const bestOf=Number(/^BO(1|3|5|7|9)$/i.exec(String(format??'').trim())?.[1]);
+ // Invalid metadata uses a bounded BO3 graphic, never an inferred match outcome.
+ return bestOf?Math.ceil(bestOf/2):2;
+};
 const time=v=>typeof v==='number'?`${Math.floor(v/60)}:${String(Math.floor(v%60)).padStart(2,'0')}`:'—';
 const gold=v=>typeof v==='number'?`${(v/1000).toFixed(1)}k`:'—';
 const asset=(server,path)=>/^\/assets\/[\w/.-]+\.(png|jpg|webp|svg)$/.test(path||'')?server+path:'';
@@ -20,9 +25,9 @@ export function renderHud({context,telemetry,server,settings={},stale=false,vari
   const team=context[side],stats=teamStats(t.statistics,side),other=teamStats(t.statistics,side==='blue'?'red':'blue');
   const lead=stats.gold!==null&&other.gold!==null?stats.gold-other.gold:0;
   const towerEvent=events.find(e=>e.side===side&&e.kind==='towers');
-  return `<div class="team ${side}" data-key="team-${side}"><div class="team-crest">${logo(team,server)}</div><div class="team-name"><strong>${esc(team.short||team.name)}</strong><div class="series" aria-label="Series score ${n(team.score)}">${Array.from({length:Math.ceil(Number(String(context.format).match(/\d+/)?.[0]||3)/2)},(_,i)=>`<i data-key="series-${i}" class="${i<team.score?'won':''}"></i>`).join('')}</div></div><div class="macro"><div class="gold-stat" data-key="${side}-gold">${objectiveIcon('gold')}<b>${gold(stats.gold)}</b>${lead>=100?`<span class="gold-lead">+${gold(lead)}</span>`:''}</div><div class="tower-stat" data-key="${side}-towers" aria-label="Towers: ${n(stats.towers)}">${objectiveIcon('towers')}<b>${n(stats.towers)}</b><span>TOWERS</span>${renderObjectiveFlash(towerEvent)}</div></div><div class="kill-stat" aria-label="Kills: ${n(stats.kills)}"><b class="kills">${n(stats.kills)}</b><span>KILLS</span></div></div>`;
+  return `<div class="team ${side}" data-key="team-${side}"><div class="team-crest">${logo(team,server)}</div><div class="team-name"><strong>${esc(team.short||team.name)}</strong><div class="series" aria-label="Series score ${n(team.score)}">${Array.from({length:seriesWins(context.format)},(_,i)=>`<i data-key="series-${i}" class="${i<team.score?'won':''}"></i>`).join('')}</div></div><div class="macro"><div class="gold-stat" data-key="${side}-gold">${objectiveIcon('gold')}<b>${gold(stats.gold)}</b>${lead>=100?`<span class="gold-lead">+${gold(lead)}</span>`:''}</div><div class="tower-stat" data-key="${side}-towers" aria-label="Towers: ${n(stats.towers)}">${objectiveIcon('towers')}<b>${n(stats.towers)}</b><span>TOWERS</span>${renderObjectiveFlash(towerEvent)}</div></div><div class="kill-stat" aria-label="Kills: ${n(stats.kills)}"><b class="kills">${n(stats.kills)}</b><span>KILLS</span></div></div>`;
  };
- const header=`<header class="matchbar ${stale?'stale':''}" data-key="matchbar">${bar('blue')}<div class="match-center" data-key="match-center"><img src="assets/liga-white.svg" alt="Shark Gaming Ligaen"><strong>${isDraft?'DRAFT':time(t.game?.gameTime)}</strong><span>GAME ${context.game}</span></div>${bar('red')}</header>`;
+ const header=`<header class="matchbar ${stale?'stale':''}" data-key="matchbar">${bar('blue')}<div class="match-center" data-key="match-center"><img src="assets/liga-white.svg" alt="Shark Gaming Ligaen"><strong>${isDraft?'DRAFT':time(t.game?.gameTime)}</strong><span>GAME ${n(context.game)}</span></div>${bar('red')}</header>`;
  if(isDraft){
   const championName=id=>catalog.champions.find(c=>Number(c.key)===Number(id))?.name||'';
   const draft=t.picks;

@@ -5,11 +5,13 @@ import {createHudView} from './view.js';
 import {createObjectiveTracker} from './objective-events.js';
 import {createObjectiveQueue} from './objective-queue.js';
 import {withLivePlayerStats} from './player-stats.js';
+import {createHudControls} from './controls.js';
 const query=new URLSearchParams(location.search),root=document.querySelector('#hud');
 const updateHud=createHudView(root);
 const objectiveTracker=createObjectiveTracker();
 const objectiveQueue=createObjectiveQueue({onChange:()=>{if(!stopped)render();}});
-let settings={},context=null,telemetry=null,receivedAt=0,metadataAt=0,server='',metadataEvents=null,lastHTML='',stopped=false,poll;
+const controls=createHudControls();
+let settings=controls.getSettings(),context=null,telemetry=null,receivedAt=0,metadataAt=0,server='',metadataEvents=null,lastHTML='',stopped=false,poll;
 let objectiveKey='',objectiveVisible=false,objectiveFrame=null;
 let playerStats=null,playerStatsAt=0,playerStatsServer='',statsPoll;
 const lhmOrigin=new URL(location.origin);if(query.get('port'))lhmOrigin.port=query.get('port');
@@ -19,9 +21,9 @@ const id=hudIdentity(location.pathname);
 socket.on('readyToRegister',()=>socket.emit('register',id.name,id.isDev,'leagueoflegends'));
 socket.on('connect',()=>socket.emit('started'));
 socket.on('refreshHUD',()=>location.reload());
-socket.on('hud_config',data=>{settings=data?.shark||{};connectMetadata(settings.server_url||query.get('server')||'http://127.0.0.1:3000');render();});
-socket.on('hud_action',data=>{if(data.action==='scoreboard')settings.scoreboard=data.data==='show';if(data.action==='hide')settings.hidden=data.data==='show';render();});
-socket.on('keybindAction',action=>{if(action==='scoreboard'){settings.scoreboard=!settings.scoreboard;render();}});
+socket.on('hud_config',data=>{settings=controls.applyConfig(data?.shark);connectMetadata(settings.server_url||query.get('server')||'http://127.0.0.1:3000');render();});
+socket.on('hud_action',data=>{if(controls.applyAction(data?.action,data?.data)){settings=controls.getSettings();render();}});
+socket.on('keybindAction',action=>{if(controls.toggle(action)){settings=controls.getSettings();render();}});
 function connectMetadata(value){
  let next;try{next=serverOrigin(value);}catch{return;}
  if(next===server&&metadataEvents)return;server=next;context=null;metadataAt=0;metadataEvents?.close();

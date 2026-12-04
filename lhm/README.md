@@ -14,6 +14,22 @@
 
 **Efter opdatering af en eksisterende HUD:** Luk hele LHM, og start programmet igen. LHM 7.1.1 kan beholde de gamle HUD-filer i sin RAM-cache, selvom listen viser det nye versionsnummer. Stop/start af overlayet alene rydder ikke denne cache. Dette er verificeret ved opdateringen fra 1.0.0 til 1.1.0.
 
+## Tastaturgenveje
+
+Standard-HUD'en indeholder globale LHM-genveje:
+
+| Genvej | Funktion |
+| --- | --- |
+| Ctrl+Alt+F1 | Vis/skjul scoreboard |
+| Ctrl+Alt+F2 | Vis/skjul draft |
+| Ctrl+Alt+F3 | Vis/skjul hele HUD'en |
+| Ctrl+Alt+F4 | Vis/skjul spillerpaneler |
+| Ctrl+Alt+F5 | Vis/skjul partnerlogoer |
+
+Kombinationerne kan ændres i LHM's keybind-indstillinger; eksisterende brugerbindings har forrang. Brug venstre Ctrl og venstre Alt. HUD'en skal være startet. LHM kan registrere flere actions på samme kombination, så undgå at genbruge en kombination fra en anden aktiv HUD. Genvejene ændrer den aktive visning, mens indstillingspanelets checkbokse viser de gemte startværdier. Ændrer du en checkbox, anvendes dens nye værdi straks. Genindlæsning starter igen fra panelindstillingerne; ændring af en server-URL nulstiller ikke de aktive genvejsvalg. Flere separat åbnede visninger har hver deres midlertidige valg og kan derfor have forskellige udgangstilstande.
+
+Brug standard-HUD'en for at kunne skifte alle fem visninger. De særskilte `scoreboard`- og `draft`-varianter er fastlåst til deres navngivne visning. Champion select skifter automatisk til draft som før. LHM's keybind-format og eventhåndtering er verificeret, og toggle-logikken er regressionstestet; native tastetryk under spillet skal afprøves efter import.
+
 Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvis et navn ikke kan matches entydigt, vises API-navnet. Champions og kampstatistik følger altid spillets data. Champion select følger LHM-standardens `myTeam` til venstre og `theirTeam` til højre; kontrollér sidesætningen i en testdraft inden udsendelse.
 
 ## Grafik og objective-hændelser
@@ -41,6 +57,8 @@ LHM Socket.IO: samme host, standardport **1349**. LoL-addon: samme host, **1350*
 **Scoreboard-statistik fra version 1.2.1:** Kør den opdaterede Node-server på spil-/observer-pc'en. HUD'en læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund. Feltet **Lokal statistikserver** eller query-parameteren `statsServer` kan ændre den lokale servers adresse/port. Hvis metadata kommer fra en VPS, skal statistikserveren stadig køre lokalt ved spillet.
 
 Adapteren læser kun den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`, som bruger Riots lokale selvsignerede certifikat. Den accepterer ingen eksterne upstream-adresser og leverer kun spilleridentitet, hold, champion, kampur og scores. Endpointet tillader kun loopback-klienter og de tilladte HUD-origins. Data skal være friske og passe til kampuret; spillere matches entydigt på identitet, hold og champion. Manglende, forældede eller tvetydige data vises som **—**, ikke 0. En fejl her blokerer ikke LHM's øvrige grafik eller telemetri.
+
+Fra 1.2.2 afvises også requests med proxy-headers (`Forwarded`, `X-Forwarded-For`, `X-Real-IP`). Hvis observer-pc'en har en offentlig reverse proxy, skal den blokere `/api/lol/player-stats` eksplicit; en transparent lokal proxy uden headers kan ikke skelnes fra lokale kald. HUD'en skal kontakte statistikserveren direkte på loopback-adressen.
 
 Streamserveren tillader som standard læsning fra `http://localhost:1349` og `http://127.0.0.1:1349`. Ved en anden LHM-host sættes `LOL_HUD_ORIGINS` til en kommasepareret liste over præcise origins. Produktionsnøgler skal aldrig sættes i HUD-URL'en. En VPS leverer kun metadata; LHM og spilforbindelsen forbliver lokale hos produceren.
 

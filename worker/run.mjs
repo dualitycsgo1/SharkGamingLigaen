@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import {readFileSync} from 'node:fs';
+import {createRestrictedDraftPage} from './egress-policy.mjs';
 const origin=process.env.SHARK_SERVER||'http://127.0.0.1:3000';
 const key=process.env.BRIDGE_TOKEN;if(!key)throw Error('BRIDGE_TOKEN mangler');
 const headers={'Content-Type':'application/json',Authorization:`Bearer ${key}`};
@@ -20,8 +21,7 @@ async function cycle(){
    await close();await status('starting');
    browser=await chromium.launch({headless:true,chromiumSandbox:true});
    const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
-   page=await context.newPage();
-   await page.route('**/*',route=>{const r=route.request();if(r.isNavigationRequest()&&r.frame()===page.mainFrame()&&new URL(r.url()).hostname!=='drafter.lol')return route.abort();return route.continue();});
+   page=await createRestrictedDraftPage(context);
   }
   if(target!==url){await status('opening');const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});if(response&&[401,403,418,429].includes(response.status())){blockedTarget=url;await status('blocked');await close();return;}if(response&&!response.ok())throw Error('Draft unavailable');target=url;lastValid=Date.now();}
   const payload=await page.evaluate(`${championMap}\n${extract}\nextractDraft(document,location.href)`);
