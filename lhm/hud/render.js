@@ -3,6 +3,8 @@ import {champions} from '../../public/champions.js';
 import {pairPlayers,teamStats} from './model.js';
 import {objectiveIcon,renderObjectives,renderObjectiveEvent,renderObjectiveFlash} from './objectives.js';
 import {renderScoreboard} from './scoreboard.js';
+import {renderPlayerPanels} from './player-panels.js';
+import {renderPartners} from './partners.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=v=>typeof v==='number'&&Number.isFinite(v)?Math.floor(v):'—';
 const time=v=>typeof v==='number'?`${Math.floor(v/60)}:${String(Math.floor(v%60)).padStart(2,'0')}`:'—';
@@ -10,7 +12,7 @@ const gold=v=>typeof v==='number'?`${(v/1000).toFixed(1)}k`:'—';
 const asset=(server,path)=>/^\/assets\/[\w/.-]+\.(png|jpg|webp|svg)$/.test(path||'')?server+path:'';
 const logo=(team,server)=>asset(server,team?.logo)?`<img class="team-logo" src="${esc(asset(server,team.logo))}" alt="">`:'';
 const champ=(name,server,kind='icon')=>champions[name]?`<img class="champion" src="${esc(server)}/champions/${champions[name]}/${kind}" alt="">`:'';
-export function renderHud({context,telemetry,server,settings={},stale=false,variant='',events=[]}){
+export function renderHud({context,telemetry,server,settings={},stale=false,variant='',events=[],now=Date.now()}){
  if(settings.hidden||!context)return '';
  const isDraft=variant==='draft'||settings.draft||telemetry?.status==='CHAMP_SELECT';
  const t=telemetry||{};
@@ -28,5 +30,5 @@ export function renderHud({context,telemetry,server,settings={},stale=false,vari
   // Match each API player by identity; champion selections also come directly from LHM.
   return `<div class="draft-background"></div>${header}<section class="draft-board">${picks('blue')}${picks('red')}</section><footer class="draft-footer">${esc(context.league)}<span>${esc(draft?.timer?.phase||'')}</span></footer>`;
  }
- return `${header}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div><div class="objective-events" data-key="objective-events">${events.map(e=>renderObjectiveEvent(e,context)).join('')}</div><div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
+ return `${header}${!settings.hide_partners?renderPartners({now}):''}${!settings.hide_player_panels&&t.status==='IN_PROGRESS'?renderPlayerPanels({context,telemetry:t,server,stale}):''}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div><div class="objective-events" data-key="objective-events">${events.map(e=>renderObjectiveEvent(e,context)).join('')}</div><div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
 }

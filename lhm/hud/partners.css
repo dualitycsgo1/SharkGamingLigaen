@@ -1,0 +1,13 @@
+.partners{position:absolute;left:0;top:0;width:244px;height:106px;overflow:hidden;background:linear-gradient(145deg,#10213c,#060e1e 76%);border:1px solid #536a8759;border-bottom:3px solid #467dff;box-shadow:0 5px 12px #0005;pointer-events:none}
+.partners__texture{position:absolute;inset:0;background:linear-gradient(130deg,transparent 56%,#4c81b20c 56%,#4c81b20c 72%,transparent 72%),radial-gradient(ellipse at 10% 110%,#2456d92b,transparent 70%)}
+.partners__texture:after{content:'';position:absolute;inset:15px;border:1px solid #6b819a0d;transform:skewY(-16deg) scale(1.3)}
+.partners__logos{position:absolute;inset:14px 19px 23px}
+.partners__slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transform:translateY(8px);transition:opacity 700ms ease,transform 900ms cubic-bezier(.16,1,.3,1)}
+.partners__slide.is-active{opacity:1;transform:translateY(0)}
+.partners__slide img{display:block;width:100%;max-height:65px;object-fit:contain;filter:drop-shadow(0 3px 5px #0004)}
+.partners__slide--shark-ligaen img{width:170px}
+.partners__footer{position:absolute;bottom:10px;left:18px;right:18px;display:flex;align-items:center;justify-content:center}
+.partners__indicators{display:flex;gap:4px}
+.partners__indicators i{width:12px;height:2px;background:#627b983d;transition:background-color 400ms ease}
+.partners__indicators .is-active{background:#2cf3ee}
+@media(prefers-reduced-motion:reduce){.partners,.partners__slide,.partners__indicators i{transition:none}.partners__slide{transform:none}}

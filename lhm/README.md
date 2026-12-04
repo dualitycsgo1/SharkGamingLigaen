@@ -12,6 +12,8 @@
 6. Åbn **Indstillinger → LHM spillerparring** i streamafvikleren. Indtast spillerens in-game navn/Riot ID, hvis det afviger fra det tag, der skal vises. Samme tag bruges automatisk, hvis feltet er tomt.
 7. Start HUD'en fra LHM. Slå scoreboard til i HUD-indstillingerne, når det skal vises.
 
+**Efter opdatering af en eksisterende HUD:** Luk hele LHM, og start programmet igen. LHM 7.1.1 kan beholde de gamle HUD-filer i sin RAM-cache, selvom listen viser det nye versionsnummer. Stop/start af overlayet alene rydder ikke denne cache. Dette er verificeret ved opdateringen fra 1.0.0 til 1.1.0.
+
 Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvis et navn ikke kan matches entydigt, vises API-navnet. Champions og kampstatistik følger altid spillets data. Champion select følger LHM-standardens `myTeam` til venstre og `theirTeam` til højre; kontrollér sidesætningen i en testdraft inden udsendelse.
 
 ## Grafik og objective-hændelser
@@ -21,6 +23,16 @@ Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og
 Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en 4,2-sekunders holdmeddelelse. Draketypen vises kun, når LHM leverer den. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
 
 Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver under udsendelsen. Riot/CommunityDragon-kilderne står i `assets/objectives/NOTICE.md`.
+
+## Spillerpaneler og partnerrotation
+
+To spejlede spillerpaneler ligger over spillets native sidepaneler ved 1920×1080. De viser champion, nick, rolle, level og de to valgte summoner spells. Spillerparring bruger fuldt Riot ID og side; visningen af nick udelader Riot-tagget. Ved dødsfald vises det faktiske `respawnTimer` fra addon. Forældede data viser ikke en fortsat nedtælling.
+
+Det verificerede LHM 7.1.1 spectator-feed sender **ikke** resterende summoner-cooldowns, ultimate-readiness eller HP/mana for alle spillere. Spell-ikonerne angiver valg, ikke om en spell er klar. Ingen timere eller healthbars estimeres. De dækkede native health-/manafelter erstattes derfor ikke. Brug **Skjul spillerpaneler**, hvis spillets egne felter skal være synlige.
+
+En fast 244×106-boks øverst til venstre, over spillerpanelet og ved siden af topbaren, roterer mellem Esport Danmark, Shark Gaming Ligaen og Esportligaen hvert niende sekund med bløde overgange. Den bliver stående, når scoreboardet vises. Billednoder genbruges gennem telemetri-opdateringer. **Skjul partnerlogoer** slår boksen fra. Logoerne er hentet fra organisationernes officielle sider og følger med ZIP'en; kilder står i `assets/partners/NOTICE.md`.
+
+Datakilder: [Lexogrines offentlige spillertyper](https://github.com/lexogrine/league_of_legends_react_hud/blob/main/src/api/interfaces.ts), [Riot Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api). Statiske cooldown-værdier i Data Dragon er ikke en spillers resterende cooldown og bruges ikke som sådan.
 
 ## Forbindelser
 

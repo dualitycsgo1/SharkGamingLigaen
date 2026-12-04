@@ -13,3 +13,6 @@ League of Legends role icons: copyright Riot Games; see assets/roles/NOTICE.md.
 League of Legends objective icons: original Riot game/client assets distributed
 by CommunityDragon; see assets/objectives/NOTICE.md for exact source URLs.
 Champion images are fetched through the production server's Riot Data Dragon cache.
+Summoner spell icons: original Riot Data Dragon assets; see assets/spells/NOTICE.md.
+Esport Danmark and Esportligaen logos: original official organisation assets;
+see assets/partners/NOTICE.md for sources and trademark attribution.

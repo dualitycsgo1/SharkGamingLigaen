@@ -1,5 +1,15 @@
 # LHM HUD ændringer
 
+## 1.2.0 · 4. december 2026
+
+- Spejlede sidepaneler med championportrætter, nicks, roller, level og de to faktiske summoner spells. Dødsstatus og respawn-timer følger LHM; manglende cooldown-, HP-, mana- og ultimate-data opfindes ikke.
+- Fast logoboks øverst til venstre med Esport Danmark, Shark Gaming Ligaen og Esportligaen. Logoerne roterer hvert niende sekund og krydsfader uden at blive genindlæst ved hvert telemetry-frame. Boksen forbliver synlig sammen med scoreboardet.
+- Nye panelindstillinger kan skjule spillerpaneler og partnerlogoer hver for sig.
+- Originale summoner-spell-ikoner og officielle partnerlogoer er pakket i ZIP'en med kildeangivelser.
+- Dokumenteret LHM 7.1.1-cachefejl: genstart hele LHM efter opdatering af en importeret HUD, så den aktive filversion følger versionsnummeret i listen.
+
+Verificeret med 57 automatiske tests, syntakskontrol, ZIP-build og browserlayout med live-data: 10 spillere, 20 spell-ikoner, ingen manglende billeder og roterende partnerlogo. Den nye ZIP importeres og testes i spillet af produceren.
+
 ## 1.1.0 · 4. december 2026
 
 - Topbar med originale Riot-ikoner for guld, tårne og objectives; optagne drake-typer og guld-forskel vises direkte fra LHM-data.
