@@ -1,0 +1,2 @@
+Tool: built-in image_gen. Input: official 03_Stream-Screens/PNG/01-Starting-Soon.png.
+Precise cleanup edit: preserve the dark navy/black field, blue grid and right-hand blue diagonal artwork. Remove only printed logo and all text; fill with the matching background. No redesign, new objects, effects or logos. Original PNG retained; original logo assets composited separately. Generated 4 December 2026.

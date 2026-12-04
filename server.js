@@ -1,3 +1,6 @@
+import {championImages} from './lib/champion-images.js';
+import {spawn} from 'node:child_process';
+import {setupProduction,productionContext} from './lib/broadcast.js';
 import http from 'node:http';
 import {createLeagueService,hydrateScene,selection} from './lib/leagues.js';
 import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync} from 'node:fs';
@@ -9,6 +12,7 @@ const root=fileURLToPath(new URL('.',import.meta.url));
 const host=process.env.HOST||'127.0.0.1', port=Number(process.env.PORT||3000), controlToken=process.env.CONTROL_TOKEN||'';
 if(!['127.0.0.1','localhost','::1'].includes(host)&&controlToken.length<24)throw Error('Remote binding kræver CONTROL_TOKEN med mindst 24 tegn');
 const dir=resolve(process.env.DATA_DIR||resolve(root,'.data'));mkdirSync(dir,{recursive:true});
+const getChampionImage=championImages({config:JSON.parse(readFileSync(resolve(root,'config/champions.json'),'utf8')),dir});
 const stateFile=resolve(dir,'state.json');
 const leagueConfigs=JSON.parse(readFileSync(resolve(root,'config/leagues.json'),'utf8'));
 const leagueLogos=JSON.parse(readFileSync(resolve(root,'config/team-logos.json'),'utf8'));
@@ -16,9 +20,11 @@ const leagues=createLeagueService({configs:leagueConfigs,logos:leagueLogos,apiKe
 let state=defaults();
 if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
 const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
+let workerProcess;const workerEnabled=process.env.DRAFT_WORKER_ENABLED!=='false'&&existsSync(resolve(root,'worker/node_modules/playwright'));
+let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',updatedAt:Date.now()};
 const clients=new Set();
 const equal=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y);};
-function broadcast(){const message=`data: ${JSON.stringify({...state,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
+function broadcast(){const message=`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
 function save(next){writeFileSync(stateFile+'.tmp',JSON.stringify(next));renameSync(stateFile+'.tmp',stateFile);state=next;broadcast();}
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>65536)throw Object.assign(Error('Request for stor'),{status:413});}try{return JSON.parse(raw);}catch{throw Error('Ugyldig JSON');}}
@@ -31,30 +37,38 @@ const server=http.createServer(async(req,res)=>{
   // Prevent DNS rebinding on the default local-only server.
   if(['127.0.0.1','localhost','::1'].includes(host)&&!['localhost','127.0.0.1','[::1]'].includes(new URL('http://'+req.headers.host).hostname))return json(res,403,{error:'Ukendt host'});
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
-  if(req.method==='GET'&&url.pathname==='/api/state')return json(res,200,{...state,serverTime:Date.now(),protected:!!controlToken});
+  const championPath=url.pathname.match(/^\/champions\/([A-Za-z0-9]+)\/(portrait|icon)$/);
+  if(req.method==='GET'&&championPath){const data=await getChampionImage(championPath[1],championPath[2]);res.writeHead(200,{'Content-Type':championPath[2]==='portrait'?'image/jpeg':'image/png','Cache-Control':'public, max-age=86400'});res.end(data);return;}
+  if(req.method==='GET'&&url.pathname==='/api/state')return json(res,200,{...state,worker,serverTime:Date.now(),protected:!!controlToken});
   if(req.method==='GET'&&url.pathname==='/api/events'){
-   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});clients.add(res);res.write(`data: ${JSON.stringify({...state,serverTime:Date.now()})}\n\n`);
+   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});clients.add(res);res.write(`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`);
    const keep=setInterval(()=>res.write(': keepalive\n\n'),15000);req.on('close',()=>{clearInterval(keep);clients.delete(res);});return;
   }
+  if(req.method==='POST'&&url.pathname==='/api/worker-status'){if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});const b=await body(req);if(!['idle','starting','opening','connected','waiting','retrying','blocked'].includes(b.status))throw Error('Ukendt workerstatus');worker={enabled:true,status:b.status,updatedAt:Date.now()};broadcast();return json(res,200,{ok:true});}
+  if(req.method==='GET'&&url.pathname==='/api/bridge-config'){if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});return json(res,200,{room:state.setup?.room||'',game:state.setup?.game||1});}
   if(req.method==='POST'&&url.pathname==='/api/bridge'){
    if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});
    const b=await body(req),room=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
-   const data=draftFields(b.data),next=structuredClone(state);next.bridge={room,game,data,receivedAt:Date.now()};
-   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow)){Object.assign(s,data);if(s.league){if(s.league.team1?.name!==s.team1)s.league.team1=null;if(s.league.team2?.name!==s.team2)s.league.team2=null;}}}
+   const data=draftFields(b.data),next=structuredClone(state);next.bridge={room,game,data,provider:b.provider==='worker'?'worker':'extension',receivedAt:Date.now()};
+   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow)){Object.assign(s,data,s.production?{team1:s.team1,team2:s.team2}:{});if(s.league){if(s.league.team1?.name!==s.team1)s.league.team1=null;if(s.league.team2?.name!==s.team2)s.league.team2=null;}}}
    // Heartbeats should not invalidate the editor's optimistic revision.
    if(JSON.stringify(next.preview)!==JSON.stringify(state.preview)||JSON.stringify(next.program)!==JSON.stringify(state.program))next.revision++;
    save(next);return json(res,200,{ok:true});
   }
   if(req.method==='POST'){
    authorize(req);
-   if(url.pathname==='/api/bridge-key')return json(res,200,{key:bridgeToken});
+   if(url.pathname==='/api/bridge-key')return json(res,200,{key:bridgeToken,workerEnabled,workerStatus:worker.status});
    const b=await body(req);
    if(url.pathname==='/api/leagues')return json(res,200,{leagues:leagues.list(),configured:leagues.configured});
+   if(url.pathname==='/api/setup'){save(setupProduction(state,b,await leagues.get(b.leagueId,true)));return json(res,200,state);}
    if(url.pathname==='/api/league')return json(res,200,await leagues.get(b.id,b.refresh===true));
    if(url.pathname==='/api/action'){
     if(b.type==='stage'&&b.channel!=='ingame'){
      const choice=selection(b.scene?.selection);
-     b.scene=hydrateScene({...b.scene,selection:choice,league:null},choice?await leagues.get(choice.leagueId):null);
+     const league=choice?await leagues.get(choice.leagueId):null;
+     b.scene=hydrateScene({...b.scene,selection:choice,league:null,production:null},league);
+     if(league&&b.scene.league?.match)b.scene.production=productionContext(league,b.scene.league.match);
+     if(b.channel==='studio'&&b.scene.swapSides&&b.scene.league){const scene=b.scene;[scene.team1,scene.team2]=[scene.team2,scene.team1];[scene.score1,scene.score2]=[scene.score2,scene.score1];[scene.league.team1,scene.league.team2]=[scene.league.team2,scene.league.team1];}
     }
     save(apply(state,b));return json(res,200,state);
    }
@@ -77,5 +91,5 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"});res.end(req.method==='HEAD'?undefined:data);
  }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
 });
-server.listen(port,host,()=>console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame`));
-function shutdown(){for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
+server.listen(port,host,()=>{console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame`);if(workerEnabled){workerProcess=spawn(process.execPath,[resolve(root,'worker/run.mjs')],{cwd:root,env:{PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH||resolve(root,'.data/browsers'),SHARK_SERVER:`http://${host==='::1'?'[::1]':'127.0.0.1'}:${server.address().port}`,BRIDGE_TOKEN:bridgeToken},stdio:['ignore','ignore','pipe']});workerProcess.stderr.on('data',()=>{worker.status='retrying';broadcast();});workerProcess.on('exit',()=>{worker.status='stopped';broadcast();});}});
+function shutdown(){workerProcess?.kill('SIGTERM');for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

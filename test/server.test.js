@@ -1,11 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {parseLeague} from '../lib/leagues.js';
+import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const token='test-control-token-not-for-production',bridge='test-bridge-token';
-async function start(dir){const child=spawn(process.execPath,['server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:'0',HOST:'127.0.0.1',DATA_DIR:dir,CONTROL_TOKEN:token,BRIDGE_TOKEN:bridge},stdio:['ignore','pipe','pipe']});const origin=await new Promise((resolve,reject)=>{let text='';const timer=setTimeout(()=>reject(Error('Server timeout')),5000);child.stdout.on('data',d=>{text+=d;const m=text.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exit '+code));});child.stderr.on('data',d=>{clearTimeout(timer);reject(Error(String(d)));});});return{child,origin};}
+async function start(dir){const child=spawn(process.execPath,['server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,DRAFT_WORKER_ENABLED:'false',PORT:'0',HOST:'127.0.0.1',DATA_DIR:dir,CONTROL_TOKEN:token,BRIDGE_TOKEN:bridge},stdio:['ignore','pipe','pipe']});const origin=await new Promise((resolve,reject)=>{let text='';const timer=setTimeout(()=>reject(Error('Server timeout')),5000);child.stdout.on('data',d=>{text+=d;const m=text.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exit '+code));});child.stderr.on('data',d=>{clearTimeout(timer);reject(Error(String(d)));});});return{child,origin};}
 async function stop(child){await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});}
 test('HTTP auth, SSE, preview/program, bridge room gating, persistence and source delivery',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'shark-test-'));let running;
@@ -29,5 +31,23 @@ test('HTTP auth, SSE, preview/program, bridge room gating, persistence and sourc
   await post('/api/bridge',{room:'X3MGLG_S',game:2,data:{...data,phase:'WRONG GAME'}},bridge);s=await(await get('/api/state')).json();assert.equal(s.program.studio.phase,'BAN');
   assert.equal((await post('/api/action',{type:'take',channel:'studio',revision:0})).status,409);
   await stop(running.child);running=await start(dir);origin=running.origin;s=await(await get('/api/state')).json();assert.equal(s.program.studio.phase,'BAN');
+ }finally{if(running&&running.child.exitCode===null)await stop(running.child);await rm(dir,{recursive:true,force:true});}
+});
+
+test('Setup HTTP route stages both sources, protects bridge configuration and preserves selected league names',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'shark-setup-'));let running;
+ try{
+  const cfg=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
+  const league=parseLeague(JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url))),cfg);
+  await writeFile(join(dir,'league-'+cfg.id+'.json'),JSON.stringify(league));running=await start(dir);const {origin}=running;
+  const post=async(path,b,key=token)=>{const r=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify(b)});return {status:r.status,data:await r.json()};};
+  const initial=await(await fetch(origin+'/api/state')).json();
+  const setup=await post('/api/setup',{leagueId:cfg.id,matchId:'row-4',draftUrl:'https://drafter.lol/draft/X3MGLG_S?game=1',revision:initial.revision,interval:10});assert.equal(setup.status,200);assert.deepEqual(setup.data.program,initial.program);
+  assert.equal((await fetch(origin+'/api/bridge-config')).status,401);
+  const bc=await(await fetch(origin+'/api/bridge-config',{headers:{Authorization:`Bearer ${bridge}`}})).json();assert.deepEqual(bc,{room:'X3MGLG_S',game:1});
+  const fields={team1:'Team 1',team2:'Team 2',phase:'PICK',bluePicks:['Aatrox','','','',''],redPicks:Array(5).fill(''),blueBans:Array(5).fill(''),redBans:Array(5).fill('')};
+  await post('/api/bridge',{room:bc.room,game:1,data:fields},bridge);let s=await(await fetch(origin+'/api/state')).json();assert.equal(s.preview.studio.team1,'Bikuben');assert.equal(s.preview.studio.bluePicks[0],'Aatrox');assert.notEqual(s.program.studio.bluePicks[0],'Aatrox');
+  const swapped=await post('/api/action',{type:'stage',channel:'studio',revision:s.revision,scene:{...s.preview.studio,swapSides:true}});assert.equal(swapped.data.preview.studio.team1,'Abyssalis DK');assert.equal(swapped.data.preview.studio.league.team1.name,'Abyssalis DK');
+  assert.equal((await post('/api/worker-status',{status:'blocked'},'wrong')).status,401);
  }finally{if(running&&running.child.exitCode===null)await stop(running.child);await rm(dir,{recursive:true,force:true});}
 });

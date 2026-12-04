@@ -1,17 +1,33 @@
+import {atmosphere} from './atmosphere.js';
+import {enterGraphic} from './motion.js';
+import {pauseCue,pauseGraphic,studioGraphic} from './broadcast-output.js';
 import {leagueGraphic,logo,teamDetail} from './league-output.js';
 const channel=location.pathname.split('/').pop();
 const bus=new URLSearchParams(location.search).get('bus')==='preview'?'preview':'program';
 const canvas=document.querySelector('#canvas');
-let state,offset=0,lastHTML='';
+const scene=document.querySelector('#scene'),wipe=document.querySelector('#wipe'),wipePanel=wipe.firstElementChild;
+const backdrop=document.querySelector('#cvi-backdrop'),haze=document.querySelector('#atmosphere'),drawAtmosphere=atmosphere(haze);
+let state,offset=0,lastHTML='',lastKey='',lastRender=0,paintedRevision=-1;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fit(){canvas.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
 addEventListener('resize',fit);fit();
 function time(seconds){seconds=Math.max(0,Math.ceil(seconds));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
 function render(){
  if(!state)return;const s=state[bus][channel];if(!s)return;let html='';const now=Date.now()+offset;
- if(bus==='program'&&state.blackout[channel]){canvas.replaceChildren();lastHTML='';return;}
+ const full=channel==='pause'&&!!s.production;backdrop.hidden=!full;haze.hidden=!full;
+ if(bus==='program'&&state.blackout[channel]){backdrop.hidden=true;haze.hidden=true;scene.replaceChildren();wipe.hidden=true;lastHTML='';lastKey='';return;}
+ const cue=channel==='pause'?pauseCue(s,now,bus):null;
+ const key=channel==='pause'?`${state.lastTake.pause||0}:${cue.cue}:${cue.index}`:channel==='studio'?`${state.lastTake.studio||0}:${s.graphic}`:'';
+ const boundary=bus==='program'&&channel==='pause'?Math.max(state.lastTake.pause||0,cue.boundary):0;
+ const elapsed=now-boundary,transition=boundary>0&&elapsed>=0&&elapsed<920;
+ wipe.hidden=!transition;
+ if(transition){const ease=t=>1-Math.pow(1-t,3);const x=elapsed<380?-115+115*ease(elapsed/380):elapsed<520?0:115*Math.pow((elapsed-520)/400,3);wipePanel.style.transform=`translateX(${x}%) skewX(-12deg)`;}
+ if(full)drawAtmosphere(now);
+ if(transition&&elapsed<420&&lastHTML&&key!==lastKey)return;
+ if(now-lastRender<100&&paintedRevision===state.revision&&lastKey===key)return;lastRender=now;paintedRevision=state.revision;
+ const broadcast=channel==='pause'?pauseGraphic(s,cue.cue,now,bus):channel==='studio'?studioGraphic(s):null;
  const leagueView=channel==='pause'?leagueGraphic(s):null;
- if(leagueView){html=leagueView;} else if(channel==='pause'){
+ if(broadcast!==null){html=broadcast;} else if(leagueView){html=leagueView;} else if(channel==='pause'){
   const seconds=bus==='preview'?s.duration:s.timer.endAt===null?s.timer.remaining:(s.timer.endAt-now)/1000;
   html=`<img class="holding" src="/assets/${esc(s.screen)}" alt=""><div class="holding-info"><div><div class="eyebrow">${esc(s.info)}</div><div class="teams holding-teams">${s.league?.team1?logo(s.league.team1):''}<b>${esc(s.team1)}</b> <span>VS</span> <b>${esc(s.team2)}</b>${s.league?.team2?logo(s.league.team2):''}</div></div>${s.showTimer?`<div class="countdown">${time(seconds)}</div>`:''}</div>`;
  } else if(channel==='studio'){
@@ -22,8 +38,9 @@ function render(){
   const file=s.playlist[index],full=file==='03-Fullscreen-CTA.png';
   html=`<div class="sponsor ${full?'full':s.position}" style="width:${s.width}px"><img src="/assets/${esc(file)}" alt="Sponsor">${file==='01-Use-Code-Lower-Third.png'&&s.code?`<div class="sponsor-code">${esc(s.code)}</div>`:''}</div>`;
  }
- if(html!==lastHTML){canvas.innerHTML=html;lastHTML=html;}
+ const stable=html.replace(/(<strong>)[0-9]{2,4}:[0-9]{2}(<\/strong>)/g,'$1TIMER$2');
+ if(stable!==lastHTML){scene.innerHTML=html;if(key!==lastKey&&html)enterGraphic(scene);lastHTML=stable;}else if(channel==='pause'){const seconds=bus==='preview'?s.duration:s.timer.endAt===null?s.timer.remaining:Math.ceil((s.timer.endAt-now)/1000);const timer=scene.querySelector('.broadcast-timer strong');if(timer)timer.textContent=time(seconds);}lastKey=key;
 }
 const events=new EventSource('/api/events');events.onmessage=e=>{state=JSON.parse(e.data);offset=state.serverTime-Date.now();render();};
 // Keep last good frame on disconnect; EventSource reconnects automatically.
-setInterval(render,200);
+function frame(){render();requestAnimationFrame(frame);}requestAnimationFrame(frame);

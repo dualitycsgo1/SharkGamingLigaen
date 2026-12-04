@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {defaults,apply} from '../lib/state.js';
+import {parseLeague} from '../lib/leagues.js';
+import {setupProduction,projections,productionContext,danishDate} from '../lib/broadcast.js';
+import {pauseCue,pauseGraphic,studioGraphic} from '../public/broadcast-output.js';
+const config=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
+const fixture=()=>JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url)));
+const league=()=>parseLeague(fixture(),config);
+const request={leagueId:config.id,matchId:'row-4',draftUrl:'https://drafter.lol/draft/X3MGLG_S?game=2',interval:14,revision:0};
+test('Setup atomically stages both sources without changing program; TAKE starts a shared rotation epoch',()=>{
+ const initial=defaults(),next=setupProduction(initial,request,league(),1000);
+ assert.deepEqual(next.program,initial.program);assert.equal(next.preview.studio.room,'X3MGLG_S');assert.equal(next.preview.studio.game,2);assert.equal(next.preview.studio.follow,true);assert.equal(next.preview.pause.league.team1.name,'Bikuben');
+ const taken=apply(next,{type:'take',channel:'pause',revision:next.revision},5000);assert.equal(taken.program.pause.rotation.startedAt,5000);
+ assert.equal(pauseCue(taken.program.pause,5000,'program').cue,'match');assert.equal(pauseCue(taken.program.pause,19000,'program').cue,'standings');assert.equal(pauseCue(taken.preview.pause,75000,'preview').cue,'match');assert.equal(pauseCue(taken.program.pause,75000,'program').cue,'lineup2');assert.equal(pauseCue(taken.program.pause,89000,'program').cue,'match');
+ assert.throws(()=>setupProduction(next,request,league()),/ændret/);assert.throws(()=>setupProduction(initial,{...request,draftUrl:'https://example.com/draft/test'},league()),/drafter/);
+});
+test('Projection changes both opponents, gives tie intervals and does not double-count completed matches',()=>{
+ const l=league(),m=l.matches[0],p=projections(l,m);assert.equal(p.teams[0].win.points,3);assert.deepEqual(p.teams[0].win,{points:3,min:1,max:1});assert.deepEqual(p.teams[0].loss,{points:0,min:2,max:10});assert.equal(projections(l,{...m,completed:true}).available,false);l.teams[0].points=null;assert.equal(projections(l,m).available,false);
+});
+test('Today uses Danish calendar day and excludes the selected match',()=>{
+ assert.equal(danishDate(Date.parse('2026-12-06T23:30:00Z')),'07-12-2026');const l=league(),m=l.matches[0];const ctx=productionContext(l,m,Date.parse('2026-12-07T23:30:00Z'));assert.equal(ctx.date,'08-12-2026');assert.equal(ctx.today.length,1);assert.notEqual(ctx.today[0].id,m.id);
+});
+test('Every pause cue renders; studio clear is transparent and draft contains named champion images',()=>{
+ const s=setupProduction(defaults(),request,league());
+ for(const c of ['match','standings','today','projection','lineup1','lineup2'])assert.match(pauseGraphic(s.preview.pause,c,Date.now(),'preview'),/broadcast-page/);
+ assert.equal(studioGraphic({...s.preview.studio,graphic:'clear'}),'');
+ const html=studioGraphic({...s.preview.studio,bluePicks:['Aatrox','','','',''],blueBans:['Ahri','','','','']});assert.match(html,/\/champions\/Aatrox\/portrait/);assert.match(html,/\/champions\/Ahri\/icon/);assert.doesNotMatch(html,/>TOP</);
+});
+test('Roster parser reads only the five role and gamertag pairs',()=>{
+ const f=fixture(),cards=f.sheets.find(s=>s.properties.title==='Holdkort');cards.data.push({startRow:13,startColumn:3,rowData:Array.from({length:5},(_,i)=>({values:[{formattedValue:['Top','Jungle','Mid','Bot','Support'][i]},{formattedValue:'Player '+i},{formattedValue:'excluded'}]}))});
+ const l=parseLeague(f,config);const t=l.teams.find(t=>t.name==='Abyssalis DK');assert.equal(t.players[0].name,'Player 0');assert.equal(t.players.length,5);assert.deepEqual(Object.keys(t.players[0]),['role','name']);
+});

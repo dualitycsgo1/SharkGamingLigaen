@@ -17,79 +17,86 @@ Windows: dobbeltklik `Start-Shark.bat`. macOS: kør `./Start-Shark.command` fra 
 
 ## OBS
 
-Opret tre scener med hver sin **Browser Source**, bredde **1920**, højde **1080**, 30 FPS:
+Opret tre scener med hver sin **Browser Source**, bredde **1920**, højde **1080**, 60 FPS:
 
 | OBS-scene | Browser-URL | Indhold |
 | --- | --- | --- |
 | Pause | `http://127.0.0.1:3000/output/pause` | Holding, kampkort, stilling, kampprogram og countdown |
-| Studio | `http://127.0.0.1:3000/output/studio` | Eget Shark-layout til hold, score, fem picks og fem bans per side |
+| Studio | `http://127.0.0.1:3000/output/studio` | Transparent draft med billeder, lineups og kampbar |
 | In Game | `http://127.0.0.1:3000/output/ingame` | Sponsor-playlist på transparent baggrund |
 
-Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer sig ikke fra kamp til kamp. Brug ikke `?bus=preview` i OBS. In Game lægges oven på gameplay. Studio er en fuldskærmsgrafik. Kilderne sender grafik, ikke video eller lyd.
+Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer sig ikke fra kamp til kamp. Brug ikke `?bus=preview` i OBS. In Game lægges oven på gameplay. Studio er et transparent lag efter Setup. Kilderne sender grafik, ikke video eller lyd.
 
 **TAKE skifter ikke scene i OBS.** Det publicerer preview til program for den valgte browserkilde. OBS-scener skiftes i OBS/Stream Deck som normalt. Der er ikke en obs-websocket-integration i denne version.
 
-## Afvikling
+## Setup og afvikling
 
-1. Vælg Pause, Studio eller In Game.
-2. Ret felterne, og tryk **Opdatér preview**. Pause-cues går direkte til preview.
-3. Kontrollér preview. Tryk **TAKE** eller **Ctrl/Cmd+Enter** for at sende det til program.
-4. **Skjul output** gør den valgte kilde transparent. Den ændrer ikke de gemte grafikker. TAKE viser output igen.
+1. Åbn **Setup** i venstremenuen.
+2. Vælg division og derefter kamp fra kampprogrammet.
+3. Indsæt draft-URL, inklusive `?game=1` (eller det aktuelle game), og vælg sekunder per indslag.
+4. Tryk **Klargør produktion**. Begge kilder klargøres i preview; program ændres ikke.
 
-Timerknapperne styrer program direkte. TAKE på Pause nulstiller timeren til den valgte varighed og holder den stoppet, indtil **Start / fortsæt** trykkes. Timeren bruger en absolut sluttid og fortsætter korrekt ved genindlæsning eller servergenstart. Den stopper ved 00:00.
+**Pause:** Preview står stille på det valgte indslag. Aktivér **Automatisk rotation**, tryk **Opdatér preview → TAKE**. Program roterer herefter gennem:
 
-In Game roterer valgte grafikker i den viste rækkefølge. TAKE genstarter rotationen. Placering, størrelse og creator code er redigerbare. **Fullscreen CTA dækker hele billedet**, hvis den vælges. En tom playlist eller fravalgt aktivering giver transparent output.
+- Næste kamp.
+- Divisionens stilling med de to hold fremhævet.
+- Øvrige kampe på dagens dato i **Europe/Copenhagen**; den valgte kamp udelades. Ved ingen kampe vises en tydelig tom oversigt.
+- Begge holds teoretiske placering ved sejr/nederlag.
+- Holdkort for hold 1 og hold 2.
 
-Flere producenter kan være forbundet til samme server. En revisionskontrol afviser forældede redigeringer. Hvis en anden producent ændrer noget, mens du skriver, skal du vælge **Genindlæs felter** og indtaste ændringen igen. OBS holder sidste gyldige frame ved forbindelsesbrud og genforbinder automatisk; panelet viser forbindelsesfejl og deaktiverer TAKE.
+Et klik på et enkelt indslag klargør en fast grafik i preview og slår rotation fra i dette preview. Den igangværende programrotation fortsætter indtil næste TAKE. Alle OBS-klienter deler samme rotationsstart. Timerknapper styrer program direkte; TAKE nulstiller timeren til den valgte varighed.
 
-## Liga, hold, stillinger og kampprogram
+Scenarier giver **3 point for sejr, foreløbigt 0 for nederlag**. Begge modstanderes point ændres i beregningen, øvrige hold fastholdes. Ved pointlighed vises et placeringsinterval, da tiebreak afventes. Afsluttede kampe får ikke lagt point til igen.
 
-De fire divisionsark er konfigureret i `config/leagues.json`. Kopiér `.env.example` til `.env`, sæt `GOOGLE_SHEETS_API_KEY` og genstart serveren. Google Sheets API skal være aktiveret for nøglen, og arkene skal kunne læses med den. Nøglen bruges kun på serveren og må ikke lægges i Git. Den lokale udviklingsopsætning er allerede konfigureret; andre castere skal selv konfigurere deres `.env`.
+**Studio:** Et transparent lag til kamerabilledet med live draft, holdkort, kampbar eller rent kamera. Vælg grafik → kontrollér preview → TAKE. Live picks og bans fortsætter efter TAKE, men skifter aldrig automatisk grafik. Holdnavne og logoer kommer fra Setup. Hold 1 sættes som blue side; **Byt blue / red side** korrigerer sidefordelingen i preview og kræver TAKE. Draft-slotnumre er pick-slots, ikke bekræftede spillerroller.
 
-1. Vælg **Pause** eller **Studio**, og vælg først **Liga**.
-2. Vælg **Hold 1 / Hold 2**, eller vælg en kamp i **Kamp fra kampprogram**. Kampvalget udfylder begge hold og kampinfo; i Studio også score. Runde og hold filtrerer kamp-dropdownen.
-3. På Pause vælges **Holdinggrafik**, **Kampkort**, **Stilling** eller **Kampprogram**. Stilling viser op til 10 hold per side; kampprogram viser 8 kampe per side og kan filtreres efter runde. Holdvalget fremhæver hold i stillingen.
-4. Tryk **Opdatér preview**, kontrollér grafikken, og tryk **TAKE**. Data gemmes som et snapshot i grafikken. Nye resultater ændrer ikke program af sig selv.
+**Skjul output** gør den valgte browserkilde transparent. TAKE viser den igen. TAKE skifter ikke scene i OBS. In Game er uændret.
 
-**Opdatér fra Sheets** henter friske data til kontrolpanelet. Tryk derefter **Opdatér preview → TAKE** for at sende dem ud. Normale læsninger bruger op til 60 sekunders cache; ved API-fejl bruges seneste gyldige data med en tydelig advarsel. Uden API-nøgle eller cache kan manuel betjening stadig bruges. Appen skriver aldrig til arkene.
+## Data og holdkort
 
-Integrationen læser `Gruppetabel`, `Kampoverblik` og holdnavn/tri-code fra `Holdkort`, ikke spillernes roster. Placeringer, point og rækkefølge følger arket, også delte placeringer. `OVERSIDDER` og tilhørende frirunder udelades. De fire ark indeholder ved integrationen 39 hold og 171 kampe. En kamp vises som afsluttet, når en side har opnået det nødvendige antal sejre i dens Bo-format.
+De fire ark står i `config/leagues.json`. Sæt `GOOGLE_SHEETS_API_KEY` i `.env` og genstart. Nøglen forbliver på serveren og er ikke inkluderet i GitHub. Andre producenter skal konfigurere deres egen `.env`.
 
-**Logoer:** De indlejrede billeder i arkene udleveres ikke som billed-URL'er af Sheets API. Derfor følger de aktuelt viste holdlogoer med i `public/assets/teams`, koblet til holdnavne i `config/team-logos.json`. De er snapshots fra 4. december 2026 og opdateres ikke automatisk med Sheets. Nogle ark bruger et standardlogo, og kildebillederne har lav opløsning. Udskift fil/mapping med en bedre original efter behov, og genstart serveren. Nye ligaer tilføjes i `config/leagues.json` med samme arkstruktur og logo-mapping.
+Integrationen læser stilling, kampdata og de fem registrerede spilleres **rolle og gamertag**. Riot-ID'er, kontaktdata og holdstab hentes ikke. Holdkortene er registrerede lineups, ikke en bekræftelse af dagens eventuelle udskiftninger. Manglende gamertags vises som **Ikke oplyst**.
 
-I Studio har live draft-data forrang for holdnavne. Hvis navnet fra Drafter ikke matcher det valgte ligahold, skjules det pågældende holds logo og statistik, så der ikke vises data for et forkert hold.
+Der er 39 hold og 171 kampe i de fire divisionsark; `OVERSIDDER`/frirunder udelades. Rækkefølge og placeringer følger kilden. Normale læsninger bruger op til 60 sekunders cache; Setup henter frisk data. Ved fejl beholdes seneste gyldige data. Grafikker er snapshots, så opdateringer skal klargøres og tages på igen. Appen skriver ikke til Sheets.
 
-## Drafter.lol: live browser-bridge
+Holdlogoer er lokale snapshots fra de indlejrede billeder i arkene, mappet i `config/team-logos.json`. Nogle er standardlogoer eller har lav kildeopløsning. Udskift med bedre originalfiler efter behov; genstart bagefter. Nye ligaer kan tilføjes med samme arkstruktur.
 
-Den [officielle Drafter API](https://drafter.lol/api-docs) leverer **afsluttede** drafts. Live-visning bruger derfor en medfølgende Chrome/Edge-udvidelse, som læser de **synlige DOM-felter** på et åbent draft-room og sender dem til Shark-serveren. Ingen cookies eller private Drafter-tokens læses, og udvidelsen trykker ikke på draft-knapper.
+## Drafter: automatisk server-browser
 
-### Første opsætning
+Den [officielle API](https://drafter.lol/api-docs) og dens webhooks leverer afsluttede drafts, ikke en løbende pick/ban-strøm. Derfor indeholder projektet en valgfri Chromium-worker, som åbner det valgte room og læser den offentligt viste DOM én gang per sekund. Den foretager ikke draft-valg og læser ikke cookies eller private applikationstokens.
 
-1. Åbn `chrome://extensions` eller `edge://extensions`.
-2. Slå udviklertilstand til, vælg **Indlæs udpakket**, og vælg repository-mappen **extension**.
-3. I Shark Control: **Forbindelse & OBS → Vis bridge-nøgle**. Kopiér nøglen.
-4. Åbn udvidelsens popup. Indsæt serveradresse, bridge-nøgle, draft-link/ID og game. Aktivér **Send live-data**, og gem. Giv kun adgang til den serveradresse, I bruger.
-5. Åbn det valgte room i **samme Chrome/Edge-profil**. Hvis fanen allerede var åben under installationen, genindlæs den. Hold fanen åben; undtag gerne drafter.lol fra browserens Memory Saver/Sleeping Tabs.
-6. I Studio: vælg **Live browser-bridge**, samme room-ID og game, og tryk **Opdatér preview**. Data ankommer cirka hvert andet sekund.
-7. Kontrollér hold, picks og bans. Tryk **TAKE**.
+Installér én gang på servermaskinen:
 
-**Følg live i program efter TAKE** bestemmer opdateringsformen:
+```sh
+npm run setup:bridge
+npm start
+```
 
-- Fra: nye data vises kun i preview. Producenten trykker TAKE for hver publicering.
-- Til: efter TAKE opdateres program løbende fra præcis samme room og game. Ændringer af room, game, source eller follow i preview kræver stadig TAKE for at påvirke program.
+På Linux uden browserens systempakker: `npm run setup:bridge -- --with-deps`. Installationsscriptet kræver netværk og cirka 300 MB browserdownload. Serveren starter derefter workeren automatisk. Sæt `DRAFT_WORKER_ENABLED=false` for at bruge Chrome-fallback alene. Grundappen kan stadig køre uden installationen.
 
-På næste game ændres game både i udvidelsen, draft-fanen og Studio. Et nyt room går aldrig automatisk i program.
+**Aktuel testbegrænsning:** Den 4. december 2026 svarede Drafter **HTTP 418** til den automatiske Chromium-browser på `X3MGLG_S`, mens samme draft kunne læses i en almindelig browser. Workeren viser derfor **AFVIST AF DRAFTER** og stopper gentagne opslag mod det afviste room. Automatisk adgang fra en VPS er ikke dokumenteret fungerende. Få serveradgang afklaret med Drafter eller brug Chrome-bridgen. Der anvendes ingen stealth-/CAPTCHA-omgåelse.
 
-Bridge-nøglen kan kun sende draft-data. Den genereres på ny ved hver serverstart. Gentag nøglekopieringen efter genstart, eller angiv en privat `BRIDGE_TOKEN` i `.env` for en stabil nøgle. Del ikke bridge- eller producentnøgler i repository.
+Workeren genforbinder med stigende ventetid ved almindelige netværksfejl. Manglende/ændret DOM-layout giver ingen tom erstatning; sidste grafik beholdes. 401/403/418/429 stopper forsøg mod det aktuelle room indtil genstart eller et andet room. En afvisning er aldrig et signal om, at draften er tom.
 
-### Begrænsninger og teststatus
+### Chrome/Edge som fallback
 
-- Dette er en **DOM-adapter**, ikke en officiel live-API. Ændringer hos Drafter kan kræve opdatering af `extension/extract.js`.
-- Det angivne test-room `X3MGLG_S`, game 1, var ved inspektion 4. december 2026 på **Waiting for drafters** med tomme slots. Holdnavne og slot-markering blev verificeret på siden. Et helt aktivt draft og installation/transport i en rigtig Chrome/Edge-udvidelse er endnu ikke verificeret end-to-end.
-- Adapter, tomme slots, nummererede bans, servertransport, room/game-filter, preview/program og live-follow dækkes af automatiserede tests med fixtures.
-- Ved manglende DOM-felter sender adapteren ikke en tom erstatning; sidste grafik beholdes. Panelets bridge-status bliver forældet efter 10 sekunder. En browser, der suspenderer fanen, stopper opdateringer.
-- Picks og bans vises med **champion-navne** i eget layout; champion-portrætter og rollefordeling er ikke inkluderet.
-- Manuel redigering kan altid bruges. Skift til Manuel, opdatér preview og TAKE for at stoppe live-follow i program.
+1. Åbn `chrome://extensions` eller `edge://extensions`, slå udviklertilstand til og indlæs repository-mappen `extension`. Efter opdatering: genindlæs udvidelsen og kontrolpanelet.
+2. Åbn kontrolpanelet i **samme browser**. Ved localhost er tilladelsen allerede med. Ved en VPS: åbn udvidelsens popup, skriv serverens HTTPS-adresse, og tryk **Giv kontrolpanelet adgang til automatisk Setup**. Giv adgang til den serveradresse, I bruger.
+3. Gennemfør Setup og tryk i Studio **Brug Chrome-bridge**. Room, game og bridge-nøgle overføres automatisk fra kontrolpanelet til udvidelsen.
+4. Åbn draft-linket i samme Chrome/Edge. Hold fanen åben og undtag den fra Memory Saver/Sleeping Tabs.
+5. Kontrollér bridge-status og preview, og tryk TAKE.
+
+Udvidelsen læser aktive picks og bans cirka hvert andet sekund. Room/game følger Setup automatisk. Manuelle forbindelsesfelter i popup er stadig tilgængelige. Bridge-nøglen kan kun sende draft-data og læse aktivt room/game. Den genereres ved hver serverstart, medmindre en privat `BRIDGE_TOKEN` sættes i `.env`.
+
+Adapteren er kontrolleret mod det aktive desktop-layout: pick-navne, nummererede bans, SVG-tomme slots og numeriske champion-ID'er. Den fulde transport via installeret Chrome-udvidelse er endnu ikke afprøvet i denne session. Grafiktest med den observerede draft blev kørt isoleret som snapshot; den må ikke forveksles med en fungerende live-worker.
+
+## Design, billeder og motion
+
+- Baggrundspladen er en tekstfri, billedredigeret udgave af Sharks `01-Starting-Soon.png`, gemt som `public/assets/shark-cvi-clean.png`. Den oprindelige PNG er bevaret. Originale Shark/Liga-logoer ligger i separate lag.
+- Et periodisk WebGL-lag laver blå røg og lys over pladen. Det tegnes via `requestAnimationFrame` og har en 40 sekunders sømløs cyklus. Brug **60 FPS i OBS** til den tilsigtede bevægelse; den faktiske billedrate afhænger af maskinens GPU. Uden WebGL beholdes den statiske CVI-plade.
+- Logo-wipe mellem fuldskærmsgrafikker varer 920 ms og skifter indhold under fuld dækning. Preview skifter direkte. Logoer, navne, rækker og billeder har forskudte ind-animationer inspireret af den angivne PGL-reference; PGL-assets er ikke kopieret.
+- Draften bruger Riots originale champion-portrætter og ban-ikoner med navne. En tilladt champion-liste fra Data Dragon 16.23.1 styrer billedopslag. Billeder hentes fra Riot og caches i `.data/champions`; OBS bruger kun samme serveradresse. Første visning kræver netværk. Navnet bliver stående ved manglende billede.
 
 ## Importér afsluttet draft via den officielle API
 
@@ -113,12 +120,13 @@ CONTROL_TOKEN=indsæt-en-tilfældig-hemmelighed-på-mindst-24-tegn
 
 På en internetserver: kør bag HTTPS/reverse proxy, slå buffering fra for `/api/events`, og brug en vedvarende disk til `.data`. OBS og panel peger begge på serverens HTTPS-adresse. **Output-URL'er og læsning af state er offentligt tilgængelige for alle, der kan nå serveren**; læg en VPN/adgangsproxy foran ved private produktioner. Kontrolhandlinger er beskyttet af CONTROL_TOKEN. Dette repository indeholder ikke en allerede hostet tjeneste.
 
-Docker er inkluderet. Eksempel (opret først `CONTROL_TOKEN` i `.env`):
+Til VPS med worker følger `Dockerfile.worker` og `compose.yaml` med. Angiv en lang `CONTROL_TOKEN`, en privat `BRIDGE_TOKEN` og Sheets-nøglen i `.env`, og kør:
 
 ```sh
-docker build -t shark-control .
-docker run --rm -p 3000:3000 --env-file .env -e HOST=0.0.0.0 -v shark-state:/app/.data shark-control
+docker compose up --build -d
 ```
+
+Compose eksponerer kun `127.0.0.1:3000` på VPS'en; sæt HTTPS/reverse proxy foran. `.data` gemmes i en vedvarende volume. Chromium kører som almindelig bruger med sandbox og Playwrights officielle seccomp-profil. Linux-værten skal understøtte user namespaces. Docker/VPS-opsætningen er ikke afprøvet på en konkret VPS i denne session. Den oprindelige `Dockerfile` kan bruges til appen uden Chromium.
 
 ## Data, grafikker og vedligeholdelse
 
@@ -138,3 +146,7 @@ npm run dev    # genstart Node ved serverændringer; genindlæs browseren manuel
 ```
 
 GitHub Actions kører test og syntakskontrol ved push og pull requests.
+
+### Grafikkomposition
+
+Pausegrafikker bruger Sharks blå baggrund, logoer og cyan accent. Stillinger og program står i åbne rækker; holdkort viser holdmærke og rolle/navn uden tomme portrætfelter. “På spil” sammenligner mulige placeringer ved sejr/nederlag. Placeringsintervallet angiver pointlighed uden en fastlagt tiebreaker. Studio har en samlet transparent grafikflade med navnestriber og championbilleder.

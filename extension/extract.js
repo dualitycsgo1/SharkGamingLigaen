@@ -12,9 +12,17 @@ function extractDraft(doc,href) {
    let el=visible(`[data-testid="mobile-${side}-${kind}-${i}"]`)||visible(`#${side}-${kind}-${i}`);
    if(!el&&kind==='ban')el=Array.from(doc.querySelectorAll(`[id="${side}-ban"]`)).filter(e=>e.getClientRects().length)[i-1];
    if(!el)return null; // Layout changed: freeze, never send a fabricated empty draft.
-   const label=el.getAttribute('aria-label')||el.getAttribute('title')||el.querySelector('img')?.getAttribute('alt')||'';
-   if(!label)return null;
-   values.push(/^empty slot$/i.test(label.trim())?'':label.trim());
+   const img=el.querySelector('img');
+   let label=el.getAttribute('aria-label')||el.getAttribute('title')||img?.getAttribute('alt')||'';
+   const content=el.textContent?.trim()||'';
+   if(/^empty slot/i.test(label)||/^Empty slot(?:None)?$/i.test(content)){values.push('');continue;}
+   if(kind==='pick'&&(!label||label==='Pick'))label=content;
+   if(kind==='ban'&&(!label||label==='Ban')){
+    const id=img?.getAttribute('src')?.match(/\/champions\/(\d+)-\d+\.webp/)?.[1];
+    label=typeof SHARK_CHAMPIONS!=='undefined'?SHARK_CHAMPIONS[id]:'';
+   }
+   if(!label||['Pick','Ban','None'].includes(label))return null;
+   values.push(label.trim());
   }
   data[side+(kind==='pick'?'Picks':'Bans')]=values;
  }

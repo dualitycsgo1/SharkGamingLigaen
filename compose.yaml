@@ -1,0 +1,21 @@
+services:
+  shark:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DRAFT_WORKER_ENABLED: "true"
+      PLAYWRIGHT_BROWSERS_PATH: /opt/shark-browsers
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - shark-state:/app/.data
+    shm_size: "1gb"
+    security_opt:
+      - seccomp=./worker/seccomp.json
+volumes:
+  shark-state:
