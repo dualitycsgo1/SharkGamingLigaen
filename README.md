@@ -21,7 +21,7 @@ Opret tre scener med hver sin **Browser Source**, bredde **1920**, højde **1080
 
 | OBS-scene | Browser-URL | Indhold |
 | --- | --- | --- |
-| Pause | `http://127.0.0.1:3000/output/pause` | Fem holdinggrafikker, kampinfo og countdown |
+| Pause | `http://127.0.0.1:3000/output/pause` | Holding, kampkort, stilling, kampprogram og countdown |
 | Studio | `http://127.0.0.1:3000/output/studio` | Eget Shark-layout til hold, score, fem picks og fem bans per side |
 | In Game | `http://127.0.0.1:3000/output/ingame` | Sponsor-playlist på transparent baggrund |
 
@@ -41,6 +41,23 @@ Timerknapperne styrer program direkte. TAKE på Pause nulstiller timeren til den
 In Game roterer valgte grafikker i den viste rækkefølge. TAKE genstarter rotationen. Placering, størrelse og creator code er redigerbare. **Fullscreen CTA dækker hele billedet**, hvis den vælges. En tom playlist eller fravalgt aktivering giver transparent output.
 
 Flere producenter kan være forbundet til samme server. En revisionskontrol afviser forældede redigeringer. Hvis en anden producent ændrer noget, mens du skriver, skal du vælge **Genindlæs felter** og indtaste ændringen igen. OBS holder sidste gyldige frame ved forbindelsesbrud og genforbinder automatisk; panelet viser forbindelsesfejl og deaktiverer TAKE.
+
+## Liga, hold, stillinger og kampprogram
+
+De fire divisionsark er konfigureret i `config/leagues.json`. Kopiér `.env.example` til `.env`, sæt `GOOGLE_SHEETS_API_KEY` og genstart serveren. Google Sheets API skal være aktiveret for nøglen, og arkene skal kunne læses med den. Nøglen bruges kun på serveren og må ikke lægges i Git. Den lokale udviklingsopsætning er allerede konfigureret; andre castere skal selv konfigurere deres `.env`.
+
+1. Vælg **Pause** eller **Studio**, og vælg først **Liga**.
+2. Vælg **Hold 1 / Hold 2**, eller vælg en kamp i **Kamp fra kampprogram**. Kampvalget udfylder begge hold og kampinfo; i Studio også score. Runde og hold filtrerer kamp-dropdownen.
+3. På Pause vælges **Holdinggrafik**, **Kampkort**, **Stilling** eller **Kampprogram**. Stilling viser op til 10 hold per side; kampprogram viser 8 kampe per side og kan filtreres efter runde. Holdvalget fremhæver hold i stillingen.
+4. Tryk **Opdatér preview**, kontrollér grafikken, og tryk **TAKE**. Data gemmes som et snapshot i grafikken. Nye resultater ændrer ikke program af sig selv.
+
+**Opdatér fra Sheets** henter friske data til kontrolpanelet. Tryk derefter **Opdatér preview → TAKE** for at sende dem ud. Normale læsninger bruger op til 60 sekunders cache; ved API-fejl bruges seneste gyldige data med en tydelig advarsel. Uden API-nøgle eller cache kan manuel betjening stadig bruges. Appen skriver aldrig til arkene.
+
+Integrationen læser `Gruppetabel`, `Kampoverblik` og holdnavn/tri-code fra `Holdkort`, ikke spillernes roster. Placeringer, point og rækkefølge følger arket, også delte placeringer. `OVERSIDDER` og tilhørende frirunder udelades. De fire ark indeholder ved integrationen 39 hold og 171 kampe. En kamp vises som afsluttet, når en side har opnået det nødvendige antal sejre i dens Bo-format.
+
+**Logoer:** De indlejrede billeder i arkene udleveres ikke som billed-URL'er af Sheets API. Derfor følger de aktuelt viste holdlogoer med i `public/assets/teams`, koblet til holdnavne i `config/team-logos.json`. De er snapshots fra 4. december 2026 og opdateres ikke automatisk med Sheets. Nogle ark bruger et standardlogo, og kildebillederne har lav opløsning. Udskift fil/mapping med en bedre original efter behov, og genstart serveren. Nye ligaer tilføjes i `config/leagues.json` med samme arkstruktur og logo-mapping.
+
+I Studio har live draft-data forrang for holdnavne. Hvis navnet fra Drafter ikke matcher det valgte ligahold, skjules det pågældende holds logo og statistik, så der ikke vises data for et forkert hold.
 
 ## Drafter.lol: live browser-bridge
 

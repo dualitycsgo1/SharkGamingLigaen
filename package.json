@@ -10,6 +10,6 @@
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check public/control.js && node --check public/output.js"
+    "check": "node --check server.js && node --check public/control.js && node --check public/output.js && node --check lib/leagues.js && node --check public/league-controls.js && node --check public/league-output.js"
   }
 }

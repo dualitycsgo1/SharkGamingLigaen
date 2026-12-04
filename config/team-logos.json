@@ -1,0 +1,49 @@
+{
+  "division-1": {
+    "Abyssalis DK": "/assets/teams/a0039647b4c7789c.png",
+    "Garden Gaming": "/assets/teams/782df264229acea6.png",
+    "Majestics": "/assets/teams/d9312a878f9f970d.png",
+    "Sørby Connect": "/assets/teams/c492bc940621aabe.jpg",
+    "INF Dynasty": "/assets/teams/f41caf9a02b5367e.png",
+    "Bikuben": "/assets/teams/d9312a878f9f970d.png",
+    "INIT": "/assets/teams/e2bc82beb9f38916.png",
+    "Synergize Red Carpet": "/assets/teams/add2196ea22b6980.jpg",
+    "AaB Esport": "/assets/teams/3dafca1f3c9dabb0.png",
+    "Skjern Esport": "/assets/teams/039466178ecf9e8a.png"
+  },
+  "division-2": {
+    "DMG DK": "/assets/teams/0e26e8ea538a79d1.png",
+    "NovaDK Second Wind": "/assets/teams/a77ac134aa74338f.png",
+    "Pincher Nation": "/assets/teams/6b187d435c77a892.png",
+    "AaB CDEFG": "/assets/teams/9901ee52a50e40a6.png",
+    "Whisky": "/assets/teams/51db8a27662d7d85.png",
+    "INF Ragnarok": "/assets/teams/f5a6b3f954386ca6.png",
+    "Odysse Chaos": "/assets/teams/409e25e0aa1c2f26.png",
+    "Stealth Walkers": "/assets/teams/4bbf85c0c83929e3.png",
+    "Odysse Astral": "/assets/teams/409e25e0aa1c2f26.png",
+    "Vandmelonerne": "/assets/teams/b710972377074597.png"
+  },
+  "division-3": {
+    "Abyssal Gnotterne": "/assets/teams/d9312a878f9f970d.png",
+    "De Grønne Krigere": "/assets/teams/3acab051fe2cd91d.png",
+    "Garden Gaming Sprouts": "/assets/teams/782df264229acea6.png",
+    "INF Redemption": "/assets/teams/6cb700d8db156c5a.png",
+    "Vanguard": "/assets/teams/37bb8df981ae574d.png",
+    "Bolle med Ost": "/assets/teams/4768246a3da8ab75.png",
+    "Fremad Amager Esport": "/assets/teams/d44d97cb76e24f26.png",
+    "INF Blaze": "/assets/teams/61054f8a97c9d1c1.png",
+    "Team Sølvdynen": "/assets/teams/d9312a878f9f970d.png",
+    "AaB Bredde": "/assets/teams/9901ee52a50e40a6.png"
+  },
+  "division-4": {
+    "De Gyldne Padder": "/assets/teams/b66fcdc970d8dc54.png",
+    "HunterZ Esports": "/assets/teams/d9312a878f9f970d.png",
+    "Impervious Gaming": "/assets/teams/0b341acc58ab3bf6.png",
+    "NovaDK Leaguelandia": "/assets/teams/d9312a878f9f970d.png",
+    "Vortex": "/assets/teams/7ea42f5b41ed2d99.jpg",
+    "ES Islev": "/assets/teams/00fe25701074ae48.png",
+    "Hånden": "/assets/teams/d9312a878f9f970d.png",
+    "Mandebolsjerne": "/assets/teams/bdbb486cf6f3ce47.png",
+    "Sera Esport": "/assets/teams/d9312a878f9f970d.png"
+  }
+}

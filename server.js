@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {createLeagueService,hydrateScene,selection} from './lib/leagues.js';
 import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname,sep} from 'node:path';
@@ -9,6 +10,9 @@ const host=process.env.HOST||'127.0.0.1', port=Number(process.env.PORT||3000), c
 if(!['127.0.0.1','localhost','::1'].includes(host)&&controlToken.length<24)throw Error('Remote binding kræver CONTROL_TOKEN med mindst 24 tegn');
 const dir=resolve(process.env.DATA_DIR||resolve(root,'.data'));mkdirSync(dir,{recursive:true});
 const stateFile=resolve(dir,'state.json');
+const leagueConfigs=JSON.parse(readFileSync(resolve(root,'config/leagues.json'),'utf8'));
+const leagueLogos=JSON.parse(readFileSync(resolve(root,'config/team-logos.json'),'utf8'));
+const leagues=createLeagueService({configs:leagueConfigs,logos:leagueLogos,apiKey:process.env.GOOGLE_SHEETS_API_KEY,dir});
 let state=defaults();
 if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
 const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
@@ -36,7 +40,7 @@ const server=http.createServer(async(req,res)=>{
    if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});
    const b=await body(req),room=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
    const data=draftFields(b.data),next=structuredClone(state);next.bridge={room,game,data,receivedAt:Date.now()};
-   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow))Object.assign(s,data);}
+   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow)){Object.assign(s,data);if(s.league){if(s.league.team1?.name!==s.team1)s.league.team1=null;if(s.league.team2?.name!==s.team2)s.league.team2=null;}}}
    // Heartbeats should not invalidate the editor's optimistic revision.
    if(JSON.stringify(next.preview)!==JSON.stringify(state.preview)||JSON.stringify(next.program)!==JSON.stringify(state.program))next.revision++;
    save(next);return json(res,200,{ok:true});
@@ -45,7 +49,15 @@ const server=http.createServer(async(req,res)=>{
    authorize(req);
    if(url.pathname==='/api/bridge-key')return json(res,200,{key:bridgeToken});
    const b=await body(req);
-   if(url.pathname==='/api/action'){save(apply(state,b));return json(res,200,state);}
+   if(url.pathname==='/api/leagues')return json(res,200,{leagues:leagues.list(),configured:leagues.configured});
+   if(url.pathname==='/api/league')return json(res,200,await leagues.get(b.id,b.refresh===true));
+   if(url.pathname==='/api/action'){
+    if(b.type==='stage'&&b.channel!=='ingame'){
+     const choice=selection(b.scene?.selection);
+     b.scene=hydrateScene({...b.scene,selection:choice,league:null},choice?await leagues.get(choice.leagueId):null);
+    }
+    save(apply(state,b));return json(res,200,state);
+   }
    if(url.pathname==='/api/drafter'){
     const id=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
     const test=['test-draft-id','test-series-id'].includes(id);
@@ -61,7 +73,7 @@ const server=http.createServer(async(req,res)=>{
   if(/^\/output\/(pause|studio|ingame)$/.test(path))path='/output.html';
   const base=resolve(root,'public'),file=resolve(base,'.'+decodeURIComponent(path));
   if(!file.startsWith(base+sep))return json(res,403,{error:'Afvist sti'});
-  const data=readFileSync(file),type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'}[extname(file)]||'application/octet-stream';
+  const data=readFileSync(file),type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"});res.end(req.method==='HEAD'?undefined:data);
  }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
 });
