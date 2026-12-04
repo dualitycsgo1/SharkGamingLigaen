@@ -163,3 +163,7 @@ rolle med ikon samt holdnavn og holdlogo. Interview har eget program og blackout
 TAKE påvirker ikke Pause, Studio eller In Game. Ny Setup nulstiller kun
 interviewvalget i preview, så et igangværende interview bevares i program.
 Eksisterende gemte produktioner opgraderes automatisk med den nye kilde.
+
+## Lexogrine HUD Manager
+
+[Download LoL-HUD ZIP](releases/SharkGamingLigaen-LoL-HUD.zip) · [Import og spillerparring](lhm/README.md). Live-kampdata kommer direkte fra LHM; streamserveren leverer spiller- og holdmetadata. Guldfelt og native LHM-import afventer verificering på en LHM-maskine.

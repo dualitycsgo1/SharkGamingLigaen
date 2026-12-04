@@ -1,0 +1,13 @@
+# Shark Gaming Ligaen LoL HUD
+
+Custom implementation for the public Lexogrine HUD Manager interfaces.
+Protocol reference: https://github.com/lexogrine/league_of_legends_react_hud
+No Lexogrine Premium, Sapphire or Ultra graphics/code are included.
+
+Bundled Socket.IO client 2.4.0 and its dependencies retain their license comments
+in hud.js.LEGAL.txt (when emitted by esbuild) or hud.js. Socket.IO: MIT,
+copyright Guillermo Rauch and contributors. See lhm/package-lock.json for exact dependencies.
+
+Shark brand assets: supplied by the production owner.
+League of Legends role icons: copyright Riot Games; see assets/roles/NOTICE.md.
+Champion images are fetched through the production server's Riot Data Dragon cache.

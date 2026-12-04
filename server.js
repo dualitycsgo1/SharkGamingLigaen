@@ -1,3 +1,4 @@
+import {createLolBridge} from './lib/lol-http.js';
 import {interviewScene} from './lib/interview.js';
 import {championImages} from './lib/champion-images.js';
 import {spawn} from 'node:child_process';
@@ -26,8 +27,9 @@ const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
 let workerProcess;const workerEnabled=process.env.DRAFT_WORKER_ENABLED!=='false'&&existsSync(resolve(root,'worker/node_modules/playwright'));
 let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',updatedAt:Date.now()};
 const clients=new Set();
+const lol=createLolBridge({dir,getState:()=>state});
 const equal=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y);};
-function broadcast(){const message=`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
+function broadcast(){lol.publish();const message=`data: ${JSON.stringify({...state,worker,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
 function save(next){writeFileSync(stateFile+'.tmp',JSON.stringify(next));renameSync(stateFile+'.tmp',stateFile);state=next;broadcast();}
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>65536)throw Object.assign(Error('Request for stor'),{status:413});}try{return JSON.parse(raw);}catch{throw Error('Ugyldig JSON');}}
@@ -40,6 +42,7 @@ const server=http.createServer(async(req,res)=>{
   // Prevent DNS rebinding on the default local-only server.
   if(['127.0.0.1','localhost','::1'].includes(host)&&!['localhost','127.0.0.1','[::1]'].includes(new URL('http://'+req.headers.host).hostname))return json(res,403,{error:'Ukendt host'});
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+  if(await lol.route(req,res,url,body,json))return;
   const championPath=url.pathname.match(/^\/champions\/([A-Za-z0-9]+)\/(portrait|icon)$/);
   if(req.method==='GET'&&championPath){const data=await getChampionImage(championPath[1],championPath[2]);res.writeHead(200,{'Content-Type':championPath[2]==='portrait'?'image/jpeg':'image/png','Cache-Control':'public, max-age=86400'});res.end(data);return;}
   if(req.method==='GET'&&url.pathname==='/api/state')return json(res,200,{...state,worker,serverTime:Date.now(),protected:!!controlToken});
@@ -60,6 +63,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='POST'){
    authorize(req);
+   if(url.pathname==='/api/lhm/aliases'){const b=await body(req);save(lol.updateAliases(state,b));return json(res,200,state);}
    if(url.pathname==='/api/bridge-key')return json(res,200,{key:bridgeToken,workerEnabled,workerStatus:worker.status});
    const b=await body(req);
    if(url.pathname==='/api/leagues')return json(res,200,{leagues:leagues.list(),configured:leagues.configured});
@@ -98,4 +102,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
 });
 server.listen(port,host,()=>{console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame · /output/interview`);if(workerEnabled){workerProcess=spawn(process.execPath,[resolve(root,'worker/run.mjs')],{cwd:root,env:{PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH||resolve(root,'.data/browsers'),SHARK_SERVER:`http://${host==='::1'?'[::1]':'127.0.0.1'}:${server.address().port}`,BRIDGE_TOKEN:bridgeToken},stdio:['ignore','ignore','pipe']});workerProcess.stderr.on('data',()=>{worker.status='retrying';broadcast();});workerProcess.on('exit',()=>{worker.status='stopped';broadcast();});}});
-function shutdown(){workerProcess?.kill('SIGTERM');for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
+function shutdown(){lol.close();workerProcess?.kill('SIGTERM');for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
