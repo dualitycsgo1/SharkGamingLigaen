@@ -1,3 +1,4 @@
+import {interviewScene} from './lib/interview.js';
 import {championImages} from './lib/champion-images.js';
 import {spawn} from 'node:child_process';
 import {setupProduction,productionContext} from './lib/broadcast.js';
@@ -19,6 +20,8 @@ const leagueLogos=JSON.parse(readFileSync(resolve(root,'config/team-logos.json')
 const leagues=createLeagueService({configs:leagueConfigs,logos:leagueLogos,apiKey:process.env.GOOGLE_SHEETS_API_KEY,dir});
 let state=defaults();
 if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
+for(const bus of ['preview','program'])state[bus].interview??=structuredClone(defaults().preview.interview);
+state.blackout.interview??=false;
 const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
 let workerProcess;const workerEnabled=process.env.DRAFT_WORKER_ENABLED!=='false'&&existsSync(resolve(root,'worker/node_modules/playwright'));
 let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',updatedAt:Date.now()};
@@ -63,7 +66,10 @@ const server=http.createServer(async(req,res)=>{
    if(url.pathname==='/api/setup'){save(setupProduction(state,b,await leagues.get(b.leagueId,true)));return json(res,200,state);}
    if(url.pathname==='/api/league')return json(res,200,await leagues.get(b.id,b.refresh===true));
    if(url.pathname==='/api/action'){
-    if(b.type==='stage'&&b.channel!=='ingame'){
+    if(b.type==='stage'&&b.channel==='interview'){
+     if(!state.setup)throw Error('Vælg en kamp i Setup først');
+     b.scene=interviewScene(await leagues.get(state.setup.leagueId),state.setup,b.scene?.playerKey||'');
+    }else if(b.type==='stage'&&b.channel!=='ingame'){
      const choice=selection(b.scene?.selection);
      const league=choice?await leagues.get(choice.leagueId):null;
      b.scene=hydrateScene({...b.scene,selection:choice,league:null,production:null},league);
@@ -84,12 +90,12 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'Metode ikke tilladt'});
   let path=url.pathname==='/'?'/index.html':url.pathname;
-  if(/^\/output\/(pause|studio|ingame)$/.test(path))path='/output.html';
+  if(/^\/output\/(pause|studio|ingame|interview)$/.test(path))path='/output.html';
   const base=resolve(root,'public'),file=resolve(base,'.'+decodeURIComponent(path));
   if(!file.startsWith(base+sep))return json(res,403,{error:'Afvist sti'});
   const data=readFileSync(file),type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"});res.end(req.method==='HEAD'?undefined:data);
  }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
 });
-server.listen(port,host,()=>{console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame`);if(workerEnabled){workerProcess=spawn(process.execPath,[resolve(root,'worker/run.mjs')],{cwd:root,env:{PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH||resolve(root,'.data/browsers'),SHARK_SERVER:`http://${host==='::1'?'[::1]':'127.0.0.1'}:${server.address().port}`,BRIDGE_TOKEN:bridgeToken},stdio:['ignore','ignore','pipe']});workerProcess.stderr.on('data',()=>{worker.status='retrying';broadcast();});workerProcess.on('exit',()=>{worker.status='stopped';broadcast();});}});
+server.listen(port,host,()=>{console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame · /output/interview`);if(workerEnabled){workerProcess=spawn(process.execPath,[resolve(root,'worker/run.mjs')],{cwd:root,env:{PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH||resolve(root,'.data/browsers'),SHARK_SERVER:`http://${host==='::1'?'[::1]':'127.0.0.1'}:${server.address().port}`,BRIDGE_TOKEN:bridgeToken},stdio:['ignore','ignore','pipe']});workerProcess.stderr.on('data',()=>{worker.status='retrying';broadcast();});workerProcess.on('exit',()=>{worker.status='stopped';broadcast();});}});
 function shutdown(){workerProcess?.kill('SIGTERM');for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

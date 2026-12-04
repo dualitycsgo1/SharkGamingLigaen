@@ -82,3 +82,11 @@
 .roster-player>div{grid-template-columns:205px minmax(0,1fr)}
 .compact .roster-role{gap:10px;margin-bottom:8px}
 .compact .role-icon{width:27px;height:27px}
+
+.interview-identity{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:100px;align-items:center;margin:145px 60px 0}
+.interview-player{min-width:0}.interview-player>.broadcast-label{font-size:26px;letter-spacing:3px;color:#bed1e5}
+.interview-player h2{font-size:112px;line-height:1.04;font-weight:900;letter-spacing:-4px;margin:32px 0 42px;overflow-wrap:anywhere;max-height:350px}
+.interview-player .roster-role{font-size:28px;gap:20px;letter-spacing:3px}
+.interview-player .role-icon{width:62px;height:62px}
+.interview-emblem{text-align:center}.interview-emblem>.club-logo{width:350px;height:350px;object-fit:contain;filter:drop-shadow(0 20px 30px #0007)}
+.interview-emblem>.club-fallback{width:300px;height:300px;font-size:80px}

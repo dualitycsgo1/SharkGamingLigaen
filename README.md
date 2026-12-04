@@ -1,6 +1,6 @@
 # Shark Gaming Ligaen · Stream Control
 
-Browserbaseret streamafvikler til OBS med tre faste browserkilder, separat preview/program og Shark Gaming Ligaens CVI. Kører på Node.js 22.9+ uden npm-afhængigheder og uden buildtrin.
+Browserbaseret streamafvikler til OBS med fire faste browserkilder, separat preview/program og Shark Gaming Ligaens CVI. Kører på Node.js 22.9+ uden npm-afhængigheder og uden buildtrin.
 
 ## Start på to minutter
 
@@ -17,12 +17,13 @@ Windows: dobbeltklik `Start-Shark.bat`. macOS: kør `./Start-Shark.command` fra 
 
 ## OBS
 
-Opret tre scener med hver sin **Browser Source**, bredde **1920**, højde **1080**, 60 FPS:
+Opret fire scener med hver sin **Browser Source**, bredde **1920**, højde **1080**, 60 FPS:
 
 | OBS-scene | Browser-URL | Indhold |
 | --- | --- | --- |
 | Pause | `http://127.0.0.1:3000/output/pause` | Holding, kampkort, stilling, kampprogram og countdown |
 | Studio | `http://127.0.0.1:3000/output/studio` | Transparent draft med billeder, lineups og kampbar |
+| Interview | `http://127.0.0.1:3000/output/interview` | Fuldskærm med spillertag, rolleikon og holdlogo |
 | In Game | `http://127.0.0.1:3000/output/ingame` | Sponsor-playlist på transparent baggrund |
 
 Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer sig ikke fra kamp til kamp. Brug ikke `?bus=preview` i OBS. In Game lægges oven på gameplay. Studio er et transparent lag efter Setup. Kilderne sender grafik, ikke video eller lyd.
@@ -34,7 +35,7 @@ Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer s
 1. Åbn **Setup** i venstremenuen.
 2. Vælg division og derefter kamp fra kampprogrammet.
 3. Indsæt draft-URL, inklusive `?game=1` (eller det aktuelle game), og vælg sekunder per indslag.
-4. Tryk **Klargør produktion**. Begge kilder klargøres i preview; program ændres ikke.
+4. Tryk **Klargør produktion**. Pause og Studio klargøres i preview, og Interview får kampens spillerliste; program ændres ikke.
 
 **Pause:** Preview står stille på det valgte indslag. Aktivér **Automatisk rotation**, tryk **Opdatér preview → TAKE**. Program roterer herefter gennem:
 
@@ -150,3 +151,15 @@ GitHub Actions kører test og syntakskontrol ved push og pull requests.
 ### Grafikkomposition
 
 Pausegrafikker bruger Sharks blå baggrund, logoer og cyan accent. Stillinger og program står i åbne rækker; holdkort viser holdmærke og rolle/navn uden tomme portrætfelter. “På spil” sammenligner mulige placeringer ved sejr/nederlag. Placeringsintervallet angiver variation mellem mulige mapscorer eller en pointlighed, som regel 6.5 ikke afgør. Studio har en samlet transparent grafikflade med navnestriber og championbilleder.
+
+### Interview · separat browserkilde
+
+Tilføj `/output/interview` som en separat OBS-browserkilde i **1920 × 1080**.
+Vælg kampen i **Setup**, åbn **Interview** i venstremenuen, vælg en spiller,
+tryk **Opdatér preview** og derefter **TAKE**. Dropdownen grupperer de registrerede
+spillere efter kampens to hold. Serveren afviser spillere fra andre hold.
+Grafikken er fuldskærm i Sharks CVI og viser **INTERVIEW**, spillerens tag,
+rolle med ikon samt holdnavn og holdlogo. Interview har eget program og blackout;
+TAKE påvirker ikke Pause, Studio eller In Game. Ny Setup nulstiller kun
+interviewvalget i preview, så et igangværende interview bevares i program.
+Eksisterende gemte produktioner opgraderes automatisk med den nye kilde.

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {defaults,apply} from '../lib/state.js';
 import {parseLeague} from '../lib/leagues.js';
 import {setupProduction,projections,productionContext,danishDate} from '../lib/broadcast.js';
-import {pauseCue,pauseGraphic,studioGraphic} from '../public/broadcast-output.js';
+import {pauseCue,pauseGraphic,studioGraphic,interviewGraphic} from '../public/broadcast-output.js';
 const config=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
 const fixture=()=>JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url)));
 const league=()=>parseLeague(fixture(),config);
@@ -31,4 +31,10 @@ test('Every pause cue renders; studio clear is transparent and draft contains na
 test('Roster parser reads only the five role and gamertag pairs',()=>{
  const f=fixture(),cards=f.sheets.find(s=>s.properties.title==='Holdkort');cards.data.push({startRow:13,startColumn:3,rowData:Array.from({length:5},(_,i)=>({values:[{formattedValue:['Top','Jungle','Mid','Bot','Support'][i]},{formattedValue:'Player '+i},{formattedValue:'excluded'}]}))});
  const l=parseLeague(f,config);const t=l.teams.find(t=>t.name==='Abyssalis DK');assert.equal(t.players[0].name,'Player 0');assert.equal(t.players.length,5);assert.deepEqual(Object.keys(t.players[0]),['role','name']);
+});
+
+test('Interview renders full-screen identity, escapes tag and retains role icon',()=>{
+ const html=interviewGraphic({league:{name:'1. Division'},player:{name:'<Player>',role:'MID',team:{name:'Team'}}});
+ assert.match(html,/cue-interview/);assert.match(html,/<h1>Interview<\/h1>/);assert.match(html,/&lt;Player&gt;/);assert.match(html,/roles\/mid.png/);assert.doesNotMatch(html,/<Player>/);
+ assert.match(interviewGraphic({}),/Interview/);
 });

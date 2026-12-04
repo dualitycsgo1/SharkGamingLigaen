@@ -44,3 +44,8 @@ export function studioGraphic(s){
  const side=(side,t,name,score)=>`<div class="draft-side ${side}"><header>${logo(t)}<strong>${esc(name)}</strong><b>${score}</b></header><div class="draft-picks">${s[side+'Picks'].map((p,i)=>`<div class="draft-slot ${p?'locked':''}">${championImage(p,'portrait')}<span>PICK 0${i+1}</span><strong>${esc(p||'—')}</strong></div>`).join('')}</div><div class="draft-bans"><span>BANS</span>${s[side+'Bans'].map(p=>`<b>${championImage(p,'icon')}<span>${esc(p||'—')}</span></b>`).join('')}</div></div>`;
  return `<section class="studio-draft"><div class="draft-topline">${brand}<span>GAME ${s.game}</span><strong>${esc(s.phase)}</strong><span>${esc(s.league.name)}</span></div><div class="draft-overlay-teams">${side('blue',s.league.team1,s.team1,s.score1)}${side('red',s.league.team2,s.team2,s.score2)}</div></section>`;
 }
+
+export function interviewGraphic(s){
+ const player=s.player;
+ return `<section class="broadcast-page cue-interview"><header class="broadcast-header"><img class="cvi-shark-logo" src="/assets/Shark-Gaming-Logo-600px.png" alt="Shark Gaming"><div class="broadcast-title"><span class="broadcast-label">${esc(s.league?.name||'Shark Gaming Ligaen')}</span><h1>Interview</h1></div>${brand}</header>${player?`<div class="interview-identity"><div class="interview-player"><span class="broadcast-label">${esc(player.team.name)}</span><h2>${esc(player.name)}</h2>${roleLabel(player.role)}</div><div class="interview-emblem">${logo(player.team)}</div></div>`:''}</section>`;
+}

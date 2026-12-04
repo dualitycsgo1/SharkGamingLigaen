@@ -3,9 +3,9 @@ export function enterGraphic(root){
  if(!root)return;
  const groups=[
   ['.broadcast-header,.overlay-heading,.draft-topline',0,420,0,'0 -16px'],
-  ['.hero-team .club-logo,.lineup-identity .club-logo',90,650,80,'0 32px'],
-  ['.hero-team h2,.lineup-identity h2,.broadcast-title h1',140,500,60,'0 25px'],
-  ['.match-versus,.fixture-date,.hero-team p',280,480,55,'0 16px'],
+  ['.hero-team .club-logo,.lineup-identity .club-logo,.interview-emblem .club-logo',90,650,80,'0 32px'],
+  ['.hero-team h2,.lineup-identity h2,.broadcast-title h1,.interview-player h2',140,500,60,'0 25px'],
+  ['.match-versus,.fixture-date,.hero-team p,.interview-player .roster-role',280,480,55,'0 16px'],
   ['.table-row,.today-match',160,480,44,'-38px 0'],
   ['.projection-identity,.projection-row',180,560,65,'0 22px'],
   ['.roster-player,.draft-slot',180,620,42,'0 38px'],

@@ -15,7 +15,7 @@ test('HTTP auth, SSE, preview/program, bridge room gating, persistence and sourc
   running=await start(dir);let {origin}=running;
   const get=path=>fetch(origin+path);
   const post=(path,b,key=token,headers={})=>fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`,...headers},body:JSON.stringify(b)});
-  assert.equal((await get('/')).status,200);for(const c of ['pause','studio','ingame'])assert.equal((await get('/output/'+c)).status,200);
+  assert.equal((await get('/')).status,200);for(const c of ['pause','studio','ingame','interview'])assert.equal((await get('/output/'+c)).status,200);
   assert.equal((await get('/assets/01-Starting-Soon.png')).status,200);
   assert.equal((await post('/api/action',{},'wrong')).status,401);
   assert.equal((await post('/api/action',{},token,{Origin:'https://evil.example'})).status,403);
@@ -39,6 +39,7 @@ test('Setup HTTP route stages both sources, protects bridge configuration and pr
  try{
   const cfg=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
   const league=parseLeague(JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url))),cfg);
+  league.teams.forEach(t=>{t.players=[{name:t.id+' Player',role:'MID'}];});
   await writeFile(join(dir,'league-'+cfg.id+'.json'),JSON.stringify(league));running=await start(dir);const {origin}=running;
   const post=async(path,b,key=token)=>{const r=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify(b)});return {status:r.status,data:await r.json()};};
   const initial=await(await fetch(origin+'/api/state')).json();
@@ -49,5 +50,12 @@ test('Setup HTTP route stages both sources, protects bridge configuration and pr
   await post('/api/bridge',{room:bc.room,game:1,data:fields},bridge);let s=await(await fetch(origin+'/api/state')).json();assert.equal(s.preview.studio.team1,'Bikuben');assert.equal(s.preview.studio.bluePicks[0],'Aatrox');assert.notEqual(s.program.studio.bluePicks[0],'Aatrox');
   const swapped=await post('/api/action',{type:'stage',channel:'studio',revision:s.revision,scene:{...s.preview.studio,swapSides:true}});assert.equal(swapped.data.preview.studio.team1,'Abyssalis DK');assert.equal(swapped.data.preview.studio.league.team1.name,'Abyssalis DK');
   assert.equal((await post('/api/worker-status',{status:'blocked'},'wrong')).status,401);
+  const before=swapped.data,key=before.preview.interview.players[0].key;
+  assert.equal(before.preview.interview.players.length,2);
+  const rejected=await post('/api/action',{type:'stage',channel:'interview',revision:before.revision,scene:{playerKey:'unrelated-team:0'}});assert.equal(rejected.status,400);
+  const interview=await post('/api/action',{type:'stage',channel:'interview',revision:before.revision,scene:{playerKey:key,player:{name:'Forged'}}});assert.equal(interview.status,200);assert.notEqual(interview.data.preview.interview.player.name,'Forged');assert.equal(interview.data.program.interview.player,null);
+  const taken=await post('/api/action',{type:'take',channel:'interview',revision:interview.data.revision});assert.equal(taken.data.program.interview.playerKey,key);assert.deepEqual(taken.data.program.pause,before.program.pause);assert.deepEqual(taken.data.program.studio,before.program.studio);
+  const reset=await post('/api/setup',{leagueId:cfg.id,matchId:'row-4',draftUrl:'https://drafter.lol/draft/X3MGLG_S?game=1',revision:taken.data.revision,interval:10});assert.equal(reset.data.preview.interview.player,null);assert.equal(reset.data.program.interview.playerKey,key);
+
  }finally{if(running&&running.child.exitCode===null)await stop(running.child);await rm(dir,{recursive:true,force:true});}
 });
