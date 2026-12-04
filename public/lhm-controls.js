@@ -3,7 +3,7 @@ const form=document.querySelector('#aliases'),status=document.querySelector('#st
 let revision;
 async function load(){
  const s=await(await fetch('/api/state')).json();revision=s.revision;
- const teams=[s.preview.studio.league?.team1,s.preview.studio.league?.team2].filter(Boolean);
+ const teams=[s.setup?.lol?.blue,s.setup?.lol?.red].filter(Boolean);
  if(!teams.length){form.innerHTML='<p>Vælg en kamp i Setup først.</p>';return;}
  form.innerHTML=teams.map(t=>`<h2>${esc(t.name)}</h2>${(t.players||[]).map(p=>{const key=`${t.id}:${p.name}`;return `<label>${esc(p.name)} · ${esc(p.role)}<input name="${esc(key)}" value="${esc(s.lolAliases?.[key]||'')}" placeholder="${esc(p.name)}" maxlength="100"></label>`;}).join('')}`).join('')+'<div class="save-row"><button class="primary">Gem spillerparring</button><button type="button" id="reload">Genindlæs</button></div>';
  document.querySelector('#reload').onclick=()=>load().catch(e=>status.textContent=e.message);

@@ -1,4 +1,5 @@
 import {createLolBridge} from './lib/lol-http.js';
+import {migrateLolMatch} from './lib/lol.js';
 import {interviewScene} from './lib/interview.js';
 import {championImages} from './lib/champion-images.js';
 import {spawn} from 'node:child_process';
@@ -23,6 +24,7 @@ let state=defaults();
 if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
 for(const bus of ['preview','program'])state[bus].interview??=structuredClone(defaults().preview.interview);
 state.blackout.interview??=false;
+if(migrateLolMatch(state)){writeFileSync(stateFile+'.tmp',JSON.stringify(state));renameSync(stateFile+'.tmp',stateFile);}
 const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
 let workerProcess;const workerEnabled=process.env.DRAFT_WORKER_ENABLED!=='false'&&existsSync(resolve(root,'worker/node_modules/playwright'));
 let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',updatedAt:Date.now()};
@@ -74,10 +76,17 @@ const server=http.createServer(async(req,res)=>{
      if(!state.setup)throw Error('Vælg en kamp i Setup først');
      b.scene=interviewScene(await leagues.get(state.setup.leagueId),state.setup,b.scene?.playerKey||'');
     }else if(b.type==='stage'&&b.channel!=='ingame'){
+     const submitted=b.scene,previous=state.preview[b.channel];
      const choice=selection(b.scene?.selection);
      const league=choice?await leagues.get(choice.leagueId):null;
      b.scene=hydrateScene({...b.scene,selection:choice,league:null,production:null},league);
      if(league&&b.scene.league?.match)b.scene.production=productionContext(league,b.scene.league.match);
+     // Keep the producer's scores when editing the same match; hydrateScene supplies
+     // Sheets scores only when selecting a different match. Convert to sheet order
+     // before applying the requested blue/red orientation below.
+     if(b.channel==='studio'&&choice&&previous.league?.id===choice.leagueId&&previous.league?.match?.id===choice.matchId){
+      [b.scene.score1,b.scene.score2]=previous.swapSides?[submitted.score2,submitted.score1]:[submitted.score1,submitted.score2];
+     }
      if(b.channel==='studio'&&b.scene.swapSides&&b.scene.league){const scene=b.scene;[scene.team1,scene.team2]=[scene.team2,scene.team1];[scene.score1,scene.score2]=[scene.score2,scene.score1];[scene.league.team1,scene.league.team2]=[scene.league.team2,scene.league.team1];}
     }
     save(apply(state,b));return json(res,200,state);

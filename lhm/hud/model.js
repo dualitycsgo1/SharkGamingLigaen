@@ -18,10 +18,19 @@ export function pairPlayers(players,context){
  });
 }
 const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
+const dragonRecords=value=>Array.isArray(value?.dragons)?value.dragons:Array.isArray(value?.rawDragons)?value.rawDragons:null;
+const dragonNames={infernal:'infernal',fire:'infernal',mountain:'mountain',earth:'mountain',ocean:'ocean',water:'ocean',cloud:'cloud',air:'cloud',hextech:'hextech',chemtech:'chemtech',elder:'elder'};
+export function dragonTypes(statistics,side){
+ return (dragonRecords(statistics?.[side])||[]).map(dragon=>{
+  const raw=typeof dragon==='string'?dragon:dragon?.type;
+  const name=typeof raw==='string'?raw.toLowerCase().replace(/dragon|drake|[\s_-]/g,''):'';
+  return dragonNames[name]||'unknown';
+ });
+}
 export function teamStats(statistics,side){
  const value=statistics?.[side]||{},opponent=statistics?.[side==='blue'?'red':'blue']||{};
  // The public LHM LoL template reports destroyed structures under their owning side.
- return {kills:num(value.kills),gold:num(value.gold),towers:num(opponent.turretsDestroyed),dragons:Array.isArray(value.dragons)?value.dragons.length:num(value.dragons),barons:num(value.barons),heralds:num(value.heralds),grubs:num(value.grubs)};
+ return {kills:num(value.kills),gold:num(value.gold),towers:num(opponent.turretsDestroyed),dragons:dragonRecords(value)?.length??num(value.dragons)??num(value.dragonCount),barons:num(value.barons),heralds:num(value.heralds),grubs:num(value.voidgrubs)??num(value.grubs)};
 }
 export function hudIdentity(path){
  const parts=path.split('/').filter(Boolean),index=parts.findIndex(p=>p==='huds'||p==='huds-variant');

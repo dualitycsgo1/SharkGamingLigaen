@@ -35,7 +35,7 @@ Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer s
 1. Åbn **Setup** i venstremenuen.
 2. Vælg division og derefter kamp fra kampprogrammet.
 3. Indsæt draft-URL, inklusive `?game=1` (eller det aktuelle game), og vælg sekunder per indslag.
-4. Tryk **Klargør produktion**. Pause og Studio klargøres i preview, og Interview får kampens spillerliste; program ændres ikke.
+4. Tryk **Klargør produktion**. LHM-HUD'en får straks kampens hold, logoer, spillere og seriescore og kræver ikke TAKE. Pause og Studio klargøres i preview, og Interview får kampens spillerliste; OBS-program ændres ikke.
 
 **Pause:** Preview står stille på det valgte indslag. Aktivér **Automatisk rotation**, tryk **Opdatér preview → TAKE**. Program roterer herefter gennem:
 
@@ -49,7 +49,7 @@ Et klik på et enkelt indslag klargør en fast grafik i preview og slår rotatio
 
 Scenarier giver **3 point for sejr og 0 for nederlag**. Regel 6.5 afgør pointlighed: to hold sammenlignes på indbyrdes opgør, tre eller flere på en intern pointstilling. Derefter bruges samlet map-difference fra alle afsluttede kampserier. Når en gruppe deles, starter de resterende pointlige hold forfra med indbyrdes opgør/intern stilling. Uafgjorte grupper vises som interval; administratorerne fastsætter tiebreaker-kampe. Alle mulige slutscorer medregnes (fx 2–0 og 2–1 i BO3), begrænset af allerede spillede maps. Derfor kan et interval også skyldes den endnu ukendte mapscore. Øvrige kampe fastholdes, og afsluttede kampe får ikke point igen. Manglende mapresultater giver ingen projektion. Den almindelige stillingsgrafik viser fortsat placeringerne fra Google Sheets.
 
-**Studio:** Et transparent lag til kamerabilledet med live draft, holdkort, kampbar eller rent kamera. Vælg grafik → kontrollér preview → TAKE. Live picks og bans fortsætter efter TAKE, men skifter aldrig automatisk grafik. Holdnavne og logoer kommer fra Setup. Hold 1 sættes som blue side; **Byt blue / red side** korrigerer sidefordelingen i preview og kræver TAKE. Draft-slotnumre er pick-slots, ikke bekræftede spillerroller.
+**Studio:** Et transparent lag til kamerabilledet med live draft, holdkort, kampbar eller rent kamera. Vælg grafik → kontrollér preview → TAKE. Live picks og bans fortsætter efter TAKE, men skifter aldrig automatisk grafik. Holdnavne og logoer kommer fra Setup. Hold 1 sættes som blue side; **Byt blue / red side** opdaterer LHM-HUD'en straks og klargør Studio-grafikkens sidefordeling i preview. Studio-grafikken kræver fortsat TAKE. Draft-slotnumre er pick-slots, ikke bekræftede spillerroller.
 
 **Skjul output** gør den valgte browserkilde transparent. TAKE viser den igen. TAKE skifter ikke scene i OBS. In Game er uændret.
 
@@ -166,4 +166,6 @@ Eksisterende gemte produktioner opgraderes automatisk med den nye kilde.
 
 ## Lexogrine HUD Manager
 
-[Download LoL-HUD ZIP](releases/SharkGamingLigaen-LoL-HUD.zip) · [Import og spillerparring](lhm/README.md). Live-kampdata kommer direkte fra LHM; streamserveren leverer spiller- og holdmetadata. Guldfelt og native LHM-import afventer verificering på en LHM-maskine.
+[Download LoL-HUD ZIP](releases/SharkGamingLigaen-LoL-HUD.zip) · [Import og spillerparring](lhm/README.md). Live-kampdata kommer direkte fra LHM; streamserveren leverer spiller- og holdmetadata fra den gennemførte Setup. HUD'ens aktive kamp gemmes uafhængigt af preview, program og blackout. Ny Setup opdaterer HUD'en med det samme. Native import og visning med kampur og guld er verificeret i LHM 7.1.1.
+
+HUD 1.1.0 indeholder originale LoL-objective-ikoner, drake-typer, guldforskel og korte animationer ved nye objectives. Scoreboardet viser spejlede holdtabeller med rolle, champion, level og K/D/A/CS. Logoet er placeret over minimappet, og live-opdateringer genbruger billederne for at undgå blink. [Ændringer og teststatus](lhm/CHANGELOG.md).
