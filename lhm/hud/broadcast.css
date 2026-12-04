@@ -52,7 +52,7 @@
 .objective-divider{height:17px;width:1px;background:#8299bc28}
 .objective-flash{position:absolute;inset:4px -5px;pointer-events:none;background:#d9bd7740;border:1px solid #ead29a;opacity:0;animation:objective-claimed 850ms cubic-bezier(.16,1,.3,1) both}
 .objective-events{position:absolute;inset:0;pointer-events:none;z-index:5}
-.objective-event{--event-accent:#467dff;position:absolute;top:163px;left:260px;width:388px;height:84px;display:flex;align-items:center;background:linear-gradient(110deg,#0e1a31fa,#070e1df2);border-left:3px solid var(--event-accent);box-shadow:0 8px 20px #0005;overflow:hidden;animation:objective-announcement 4200ms both;transform-origin:left top}
+.objective-event{--event-accent:#467dff;position:absolute;top:163px;left:260px;width:388px;height:84px;display:flex;align-items:center;background:linear-gradient(110deg,#0e1a31fa,#070e1df2);border-left:3px solid var(--event-accent);box-shadow:0 8px 20px #0005;overflow:hidden;animation:objective-announcement var(--objective-duration,7000ms) both;transform-origin:left top}
 .objective-event.red{--event-accent:#35ded5;left:auto;right:260px;flex-direction:row-reverse;text-align:right;border-left:0;border-right:3px solid var(--event-accent);transform-origin:right top}
 .event-emblem{position:relative;width:81px;height:84px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#a8c0ee14,transparent 70%);flex:none}
 .event-emblem:after{content:'';position:absolute;width:53px;height:53px;border:1px solid #c9ab673f;transform:rotate(45deg)}
@@ -64,10 +64,10 @@
 .event-team i{display:block;width:3px;height:3px;background:#8596b2;transform:rotate(45deg)}
 .event-copy>strong{font-size:21px;font-weight:800;letter-spacing:.6px;white-space:nowrap;line-height:1.1}
 .event-detail{font-size:8px;color:#8396b5;letter-spacing:1.6px}
-.event-rule{position:absolute;bottom:0;left:0;right:0;height:2px;background:#ddc58c;transform-origin:left;animation:objective-progress 4200ms linear both}
+.event-rule{position:absolute;bottom:0;left:0;right:0;height:2px;background:#ddc58c;transform-origin:left;animation:objective-progress var(--objective-duration,7000ms) linear both}
 .red .event-rule{transform-origin:right}
-@keyframes objective-announcement{0%{opacity:0;transform:translateY(-13px);clip-path:inset(0 100% 0 0)}9%{opacity:1;transform:translateY(0);clip-path:inset(0)}86%{opacity:1;transform:translateY(0);clip-path:inset(0)}100%{opacity:0;transform:translateY(-8px);clip-path:inset(0)}}
+@keyframes objective-announcement{0%{opacity:0;transform:translateY(-13px);clip-path:inset(0 100% 0 0)}5%{opacity:1;transform:translateY(0);clip-path:inset(0)}94%{opacity:1;transform:translateY(0);clip-path:inset(0)}100%{opacity:0;transform:translateY(-8px);clip-path:inset(0)}}
 @keyframes objective-emblem{from{transform:scale(.62) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
-@keyframes objective-progress{0%,9%{transform:scaleX(1)}87%,100%{transform:scaleX(0)}}
+@keyframes objective-progress{0%,5%{transform:scaleX(1)}94%,100%{transform:scaleX(0)}}
 @keyframes objective-claimed{0%{opacity:0;transform:scale(.82)}18%{opacity:1}100%{opacity:0;transform:scale(1.16)}}
 @media(prefers-reduced-motion:reduce){.objective-event,.event-emblem .objective-icon,.event-rule,.objective-flash{animation:none}.objective-flash{display:none}}

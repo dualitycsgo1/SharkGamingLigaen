@@ -1,5 +1,15 @@
 # LHM HUD ændringer
 
+## 1.2.1 · 4. december 2026
+
+- Rettet gentagne drake-popups: LHM's separate draketæller bruges frem for længden af OCR-ikonlisten. Et falsk Ocean-ikon med `dragonCount: 0` kan ikke udløse en hændelse.
+- Allerede registrerede objectives huskes gennem fald/stigninger i tællere, manglende data og genforbindelse. Kun en ny kamp eller et reelt hop i kampuret starter en ny tidslinje.
+- Objective-meddelelser vises i 7 sekunder. En kort læsefejl forkorter ikke en aktiv visning, og udløb på én side flytter/genstarter ikke den anden sides animation.
+- Rettet K/D/A/CS som stod på 0: den lokale Node-server læser Riots originale spillerstats, som LHM 7.1.1 ellers kan overskrive med OCR-nuldata. Friske data matches på spilleridentitet, hold og champion. Ukendte stats vises som —.
+- Den opdaterede server skal køre på spil-/observer-pc'en sammen med HUD'en. Statistikforbindelsen er uafhængig af kampmetadata, så en VPS kan fortsat levere hold og grafikindstillinger.
+
+Verificeret med automatiske regressionstests for ustabile drake-tællere, 7-sekunders køer, spillerparring, Neeko-forklædning og lokal HTTP-adapter. Browserkontrol med den igangværende kamp viste korrekte K/D/A- og CS-tal for alle 10 spillere. Den nye ZIP importeres og testes i LHM af produceren; den lokale Node-server skal genstartes for at aktivere statistikadapteren.
+
 ## 1.2.0 · 4. december 2026
 
 - Spejlede sidepaneler med championportrætter, nicks, roller, level og de to faktiske summoner spells. Dødsstatus og respawn-timer følger LHM; manglende cooldown-, HP-, mana- og ultimate-data opfindes ikke.

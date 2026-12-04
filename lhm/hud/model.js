@@ -19,6 +19,10 @@ export function pairPlayers(players,context){
 }
 const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const dragonRecords=value=>Array.isArray(value?.dragons)?value.dragons:Array.isArray(value?.rawDragons)?value.rawDragons:null;
+const objectiveCount=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+// The addon's icon OCR may briefly invent or drop a dragon independently of its
+// numeric total. An explicit total, including zero or an invalid value, wins.
+const dragonCount=value=>Object.hasOwn(value,'dragonCount')?objectiveCount(value.dragonCount):objectiveCount(value.dragons)??dragonRecords(value)?.length??null;
 const dragonNames={infernal:'infernal',fire:'infernal',mountain:'mountain',earth:'mountain',ocean:'ocean',water:'ocean',cloud:'cloud',air:'cloud',hextech:'hextech',chemtech:'chemtech',elder:'elder'};
 export function dragonTypes(statistics,side){
  return (dragonRecords(statistics?.[side])||[]).map(dragon=>{
@@ -30,7 +34,7 @@ export function dragonTypes(statistics,side){
 export function teamStats(statistics,side){
  const value=statistics?.[side]||{},opponent=statistics?.[side==='blue'?'red':'blue']||{};
  // The public LHM LoL template reports destroyed structures under their owning side.
- return {kills:num(value.kills),gold:num(value.gold),towers:num(opponent.turretsDestroyed),dragons:dragonRecords(value)?.length??num(value.dragons)??num(value.dragonCount),barons:num(value.barons),heralds:num(value.heralds),grubs:num(value.voidgrubs)??num(value.grubs)};
+ return {kills:num(value.kills),gold:num(value.gold),towers:num(opponent.turretsDestroyed),dragons:dragonCount(value),barons:num(value.barons),heralds:num(value.heralds),grubs:num(value.voidgrubs)??num(value.grubs)};
 }
 export function hudIdentity(path){
  const parts=path.split('/').filter(Boolean),index=parts.findIndex(p=>p==='huds'||p==='huds-variant');

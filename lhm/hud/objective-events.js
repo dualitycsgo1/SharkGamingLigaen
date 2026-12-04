@@ -4,40 +4,46 @@ const sides=['blue','red'];
 const kinds=['dragons','barons','heralds','grubs','towers'];
 const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
 const maxGapMs=8000,maxEventsPerFrame=4;
+const emptyCounts=()=>Object.fromEntries(sides.map(side=>[side,Object.fromEntries(kinds.map(kind=>[kind,null]))]));
 
 // Call only for newly received addon frames. No timers and no wall-clock events:
 // the first frame after startup, a seek, a disconnect or a new match is a baseline.
+// OCR drops and temporary disconnects must never make an old objective new again.
 export function createObjectiveTracker(){
- let previous=null,sequence=0;
- function reset(){previous=null;}
- return {reset,update({context,telemetry,now=Date.now()}={}){
+ let previous=null,clock=null,ledgerKey=null,highWater=emptyCounts(),sequence=0;
+ function suspend(){previous=null;}
+ function reset(){suspend();clock=null;ledgerKey=null;highWater=emptyCounts();}
+ return {reset,suspend,update({context,telemetry,now=Date.now()}={}){
   const gameTime=telemetry?.game?.gameTime;
   const statistics=telemetry?.statistics;
   if(!context||telemetry?.status!=='IN_PROGRESS'||!Number.isFinite(now)||!Number.isFinite(gameTime)||gameTime<0||!statistics?.blue||!statistics?.red){
-   reset();return [];
+   suspend();return [];
   }
   const key=JSON.stringify([context.id??null,context.game??null,context.blue?.id??null,context.red?.id??null]);
   const counts=Object.fromEntries(sides.map(side=>{
    const stats=teamStats(statistics,side);
    return [side,Object.fromEntries(kinds.map(kind=>[kind,count(stats[kind])]))];
   }));
-  const current={key,gameTime,now,counts};
-  const last=previous;previous=current;
-  if(!last||last.key!==key)return [];
-  const wallDelta=now-last.now,gameDelta=gameTime-last.gameTime;
-  // Permit ordinary timing jitter and up to 4x replay playback. Large clock jumps
-  // indicate a seek; old objectives must not be announced as freshly secured.
-  if(wallDelta<0||wallDelta>maxGapMs||gameDelta<0||gameDelta>wallDelta/1000*4+5)return [];
-  if(sides.some(side=>kinds.some(kind=>counts[side][kind]!==null&&last.counts[side][kind]!==null&&counts[side][kind]<last.counts[side][kind])))return [];
+  if(ledgerKey!==key)reset();
+  const wallDelta=clock?now-clock.now:0,gameDelta=clock?gameTime-clock.gameTime:0;
+  // Match main.js: tolerate two seconds of clock jitter and up to 4x playback.
+  // A real seek starts a new timeline; a gap or wall-clock correction only rebases.
+  if(clock&&wallDelta>=0&&(gameDelta< -2||gameDelta>wallDelta/1000*4+5))reset();
+  const last=previous,baseline=!last||wallDelta<0||wallDelta>maxGapMs;
+  ledgerKey=key;
+  previous={counts};clock={gameTime,now};
   const events=[];
   for(const kind of kinds)for(const side of sides){
-   const total=counts[side][kind],before=last.counts[side][kind];
-   // Missing data is not zero. Its first valid value establishes a baseline.
-   if(total===null||before===null||total<=before)continue;
-   const event={id:`objective-${++sequence}`,side,kind,count:total,delta:total-before,at:now,gameTime};
+   const total=counts[side][kind],highest=highWater[side][kind];
+   if(total===null)continue;
+   highWater[side][kind]=highest===null?total:Math.max(highest,total);
+   // Missing data is not zero. Recovery absorbs new totals into the baseline,
+   // while retaining every earlier high-water mark across counter dips.
+   if(baseline||last.counts[side][kind]===null||highest===null||total<=highest)continue;
+   const event={id:`objective-${++sequence}`,side,kind,count:total,delta:total-highest,at:now,gameTime};
    if(kind==='dragons'){
-    const type=dragonTypes(statistics,side).at(-1);
-    if(type&&type!=='unknown')event.dragonType=type;
+    const types=dragonTypes(statistics,side),type=types.at(-1);
+    if(types.length===total&&type&&type!=='unknown')event.dragonType=type;
    }
    events.push(event);
   }

@@ -1,6 +1,6 @@
 # Shark Gaming Ligaen · LHM HUD
 
-1920×1080 LoL HUD i Sharks CVI. Transparent game-overlay, scoreboard og champion select. Live-data læses direkte fra LHM's LoL-addon på port 1350. Streamserveren leverer spillerparringer, hold, logoer og seriescore via SSE; den modtager ikke spiltelemetri.
+1920×1080 LoL HUD i Sharks CVI. Transparent game-overlay, scoreboard og champion select. LHM's LoL-addon på port 1350 leverer kampdata. Streamserveren leverer spillerparringer, hold, logoer og seriescore via SSE. En lokal læseadapter på spil-pc'en leverer de originale K/D/A/CS-tal fra Riots Live Client API, fordi LHM 7.1.1 kan overskrive dem med OCR-nuldata. Spillerstatistik gemmes ikke i produktionstilstanden eller sendes via metadata-SSE.
 
 ## Importér
 
@@ -20,7 +20,7 @@ Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvi
 
 Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og kills. Under hvert hold vises optagne drake-typer, baron, herald og void grubs. Scoreboardet bruger spejlede holdtabeller med rolleikon, championportræt, level, spillernavn og separate K/D/A/CS-kolonner. Logoet står over minimappet; scoreboardet animeres ind og ud i det centrale bundområde.
 
-Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en 4,2-sekunders holdmeddelelse. Draketypen vises kun, når LHM leverer den. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
+Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en **7-sekunders** holdmeddelelse. Det numeriske `dragonCount`, også 0, afgør drake-antallet, når feltet findes; ikonlisten bruges kun til type, når den stemmer med antallet. Tidligere registrerede antal huskes gennem OCR-udsving, manglende frames og forbindelsesfejl, så samme objective ikke annonceres igen ved et fald efterfulgt af en stigning. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen, og de to sides animationer har separate faste DOM-containere. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
 
 Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver under udsendelsen. Riot/CommunityDragon-kilderne står i `assets/objectives/NOTICE.md`.
 
@@ -38,11 +38,15 @@ Datakilder: [Lexogrines offentlige spillertyper](https://github.com/lexogrine/le
 
 LHM Socket.IO: samme host, standardport **1349**. LoL-addon: samme host, **1350**. Query-parametrene `port` og `addonPort` kan ændre disse. `server` kan sætte streamserverens URL uden HUD-panelet.
 
+**Scoreboard-statistik fra version 1.2.1:** Kør den opdaterede Node-server på spil-/observer-pc'en. HUD'en læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund. Feltet **Lokal statistikserver** eller query-parameteren `statsServer` kan ændre den lokale servers adresse/port. Hvis metadata kommer fra en VPS, skal statistikserveren stadig køre lokalt ved spillet.
+
+Adapteren læser kun den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`, som bruger Riots lokale selvsignerede certifikat. Den accepterer ingen eksterne upstream-adresser og leverer kun spilleridentitet, hold, champion, kampur og scores. Endpointet tillader kun loopback-klienter og de tilladte HUD-origins. Data skal være friske og passe til kampuret; spillere matches entydigt på identitet, hold og champion. Manglende, forældede eller tvetydige data vises som **—**, ikke 0. En fejl her blokerer ikke LHM's øvrige grafik eller telemetri.
+
 Streamserveren tillader som standard læsning fra `http://localhost:1349` og `http://127.0.0.1:1349`. Ved en anden LHM-host sættes `LOL_HUD_ORIGINS` til en kommasepareret liste over præcise origins. Produktionsnøgler skal aldrig sættes i HUD-URL'en. En VPS leverer kun metadata; LHM og spilforbindelsen forbliver lokale hos produceren.
 
 ## Datadækning og verificering
 
-Kills, tårne, drakes, barons, heralds, spilur, champion, level, K/D/A og CS følger felterne i Lexogrines offentlige LoL-template. Tårne beregnes efter template-konventionen, hvor ødelagte tårne registreres under den ejende side.
+Hold-kills, tårne, drakes, barons, heralds, spilur, champion og level følger felterne i Lexogrines offentlige LoL-template. Spilleres K/D/A og CS hentes fra Riots originale scores via den lokale adapter. Tårne beregnes efter template-konventionen, hvor ødelagte tårne registreres under den ejende side.
 
 HUD'en understøtter et numerisk `statistics.blue.gold` / `statistics.red.gold`. Felterne og deres visning er verificeret med LoL-observeren i LHM 7.1.1. Hvis et felt mangler, vises `—`; der estimeres ikke guld. Grubs vises kun, når addon leverer det understøttede felt. Dette er ikke dokumenteret feature-paritet med Sapphire/Premium.
 

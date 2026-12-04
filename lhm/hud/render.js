@@ -1,7 +1,7 @@
 import catalog from '../../config/champions.json' with {type:'json'};
 import {champions} from '../../public/champions.js';
 import {pairPlayers,teamStats} from './model.js';
-import {objectiveIcon,renderObjectives,renderObjectiveEvent,renderObjectiveFlash} from './objectives.js';
+import {objectiveIcon,renderObjectives,renderObjectiveEvents,renderObjectiveFlash} from './objectives.js';
 import {renderScoreboard} from './scoreboard.js';
 import {renderPlayerPanels} from './player-panels.js';
 import {renderPartners} from './partners.js';
@@ -30,5 +30,5 @@ export function renderHud({context,telemetry,server,settings={},stale=false,vari
   // Match each API player by identity; champion selections also come directly from LHM.
   return `<div class="draft-background"></div>${header}<section class="draft-board">${picks('blue')}${picks('red')}</section><footer class="draft-footer">${esc(context.league)}<span>${esc(draft?.timer?.phase||'')}</span></footer>`;
  }
- return `${header}${!settings.hide_partners?renderPartners({now}):''}${!settings.hide_player_panels&&t.status==='IN_PROGRESS'?renderPlayerPanels({context,telemetry:t,server,stale}):''}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div><div class="objective-events" data-key="objective-events">${events.map(e=>renderObjectiveEvent(e,context)).join('')}</div><div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
+ return `${header}${!settings.hide_partners?renderPartners({now}):''}${!settings.hide_player_panels&&t.status==='IN_PROGRESS'?renderPlayerPanels({context,telemetry:t,server,stale}):''}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div>${renderObjectiveEvents(events,context)}<div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
 }

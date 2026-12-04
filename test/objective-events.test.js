@@ -22,6 +22,29 @@ test('Objective stats use actual voidgrubs and preserve typed and unknown dragon
  assert.equal(teamStats(null,'blue').grubs,null);
 });
 
+test('Explicit dragon totals override phantom or partial icon lists, including zero and invalid totals',()=>{
+ const records=[{type:'Ocean'}];
+ for(const dragonCount of [0,1,2])assert.equal(teamStats({blue:{dragonCount,dragons:records,rawDragons:records}},'blue').dragons,dragonCount);
+ for(const dragonCount of [undefined,null,'2',-1,1.5,NaN,Infinity])assert.equal(teamStats({blue:{dragonCount,dragons:records,rawDragons:records}},'blue').dragons,null);
+ assert.equal(teamStats({blue:{dragons:records}},'blue').dragons,1);
+ assert.equal(teamStats({blue:{rawDragons:records}},'blue').dragons,1);
+ assert.equal(teamStats({blue:{dragons:2,rawDragons:records}},'blue').dragons,2);
+});
+
+test('Observed 4.5-second phantom Ocean and changing OCR dates never announce a dragon at numeric count zero',()=>{
+ const tracker=createObjectiveTracker(),next=frame();
+ Object.assign(next.statistics.blue,{dragonCount:0,rawDragons:[]});
+ Object.assign(next.statistics.red,{dragonCount:2,dragons:[{type:'Chemtech'},{type:'Ocean'}]});
+ tracker.update(input(next));
+ for(let elapsed=500;elapsed<=20000;elapsed+=500){
+  next.game.gameTime=100+elapsed/1000;
+  next.statistics.blue.rawDragons=elapsed>=9000?[{type:'Ocean',date:'2026-12-04T19:45:05.512Z'}]:[];
+  next.statistics.blue.dragons=elapsed>=9000&&elapsed<13500?next.statistics.blue.rawDragons:[];
+  next.statistics.red.dragons=[{type:'Chemtech',date:new Date(elapsed).toISOString()},{type:'Ocean',date:new Date(elapsed+1000).toISOString()}];
+  assert.deepEqual(tracker.update(input(next,1000+elapsed)),[],`elapsed ${elapsed}`);
+ }
+});
+
 test('A joined match establishes a baseline; a newly gained dragon animates once with its type',()=>{
  const tracker=createObjectiveTracker(),start=frame();
  start.statistics.red.dragons=[{type:'Chemtech'}];
@@ -34,6 +57,32 @@ test('A joined match establishes a baseline; a newly gained dragon animates once
  next.game.gameTime=102;next.statistics.red.dragons.push({type:'Cloud'});
  const [second]=tracker.update(input(next,3000));
  assert.equal(second.dragonType,'cloud');assert.notEqual(second.id,event.id);
+});
+
+test('Dragon counter rebounds never repeat an announcement and the next real total still announces',()=>{
+ const tracker=createObjectiveTracker(),next=frame();next.statistics.blue.dragonCount=0;
+ tracker.update(input(next));
+ const events=[];
+ for(const [index,total]of [1,0,1,0,1,2].entries()){
+  next.game.gameTime=101+index;next.statistics.blue.dragonCount=total;
+  next.statistics.blue.dragons=Array.from({length:total},()=>({type:'Ocean'}));
+  events.push(...tracker.update(input(next,2000+index*1000)));
+ }
+ assert.deepEqual(events.map(({count,delta})=>({count,delta})),[{count:1,delta:1},{count:2,delta:1}]);
+ assert.equal(new Set(events.map(event=>event.id)).size,2);
+});
+
+test('A partial or excess icon list cannot assign a guessed type to a new numeric dragon total',()=>{
+ for(const types of [[],['Ocean'],['Chemtech','Ocean','Cloud']]){
+  const tracker=createObjectiveTracker(),next=frame();next.statistics.red.dragonCount=1;
+  next.statistics.red.dragons=[{type:'Chemtech'}];tracker.update(input(next));
+  next.game.gameTime++;next.statistics.red.dragonCount=2;next.statistics.red.dragons=types.map(type=>({type}));
+  const [event]=tracker.update(input(next,2000));assert.equal(event.count,2);assert.equal(event.dragonType,undefined);
+ }
+ const tracker=createObjectiveTracker(),next=frame();next.statistics.red.dragonCount=1;
+ tracker.update(input(next));next.game.gameTime++;next.statistics.red.dragonCount=2;
+ next.statistics.red.dragons=[{type:'Chemtech'},{type:'Ocean'}];
+ assert.equal(tracker.update(input(next,2000))[0].dragonType,'ocean');
 });
 
 test('Grub batches and inverse tower ownership emit once for the correct side; gold and kills do not',()=>{
@@ -79,8 +128,8 @@ test('Disconnect gaps, explicit reset, non-game status and invalid frames rebase
  }
 });
 
-test('Match/game changes, rewinds, forward seeks and counter rollbacks establish a fresh baseline',()=>{
- for(const change of ['match','game','backwards','forward','counter']){
+test('Match/game changes, rewinds and forward seeks establish a fresh baseline',()=>{
+ for(const change of ['match','game','backwards','forward']){
   const tracker=createObjectiveTracker(),start=frame();start.statistics.blue.heralds=1;
   tracker.update(input(start));
   const next=structuredClone(start);next.statistics.blue.barons=1;next.game.gameTime=101;
@@ -89,11 +138,77 @@ test('Match/game changes, rewinds, forward seeks and counter rollbacks establish
   if(change==='game')ctx={...context,game:2};
   if(change==='backwards')next.game.gameTime=50;
   if(change==='forward')next.game.gameTime=400;
-  if(change==='counter')next.statistics.blue.heralds=0;
   assert.deepEqual(tracker.update(input(next,2000,ctx)),[],change);
   next.game.gameTime++;next.statistics.blue.barons=2;
   assert.equal(tracker.update(input(next,3000,ctx))[0].count,2,change);
  }
+});
+
+test('An unrelated counter dip does not suppress a new objective on either side',()=>{
+ const tracker=createObjectiveTracker(),next=frame();next.statistics.blue.heralds=1;
+ next.statistics.red.dragonCount=2;next.statistics.red.dragons=[{type:'Chemtech'},{type:'Ocean'}];
+ tracker.update(input(next));next.game.gameTime=101;
+ next.statistics.blue.heralds=0;next.statistics.blue.barons=1;
+ next.statistics.red.dragonCount=3;next.statistics.red.dragons.push({type:'Cloud'});
+ const events=tracker.update(input(next,2000));
+ assert.deepEqual(events.map(({side,kind,count})=>({side,kind,count})),[{side:'red',kind:'dragons',count:3},{side:'blue',kind:'barons',count:1}]);
+ next.game.gameTime++;next.statistics.blue.heralds=1;
+ assert.deepEqual(tracker.update(input(next,3000)),[]);
+});
+
+test('Missing counter recovery merges high-water marks rather than making an old total new',()=>{
+ const tracker=createObjectiveTracker(),next=frame();next.statistics.blue.dragonCount=0;
+ tracker.update(input(next));next.game.gameTime++;next.statistics.blue.dragonCount=1;
+ assert.equal(tracker.update(input(next,2000))[0].count,1);
+ for(const [index,total]of [undefined,0,1,undefined,3,2,3,4].entries()){
+  next.game.gameTime=102+index;next.statistics.blue.dragonCount=total;
+  const events=tracker.update(input(next,3000+index*1000));
+  if(total===4)assert.deepEqual(events.map(({count,delta})=>({count,delta})),[{count:4,delta:1}]);
+  else assert.deepEqual(events,[],`counter ${total}`);
+ }
+});
+
+test('Suspend, invalid/status frames and long gaps retain history through a lower recovery baseline',()=>{
+ for(const interrupt of ['suspend','status','invalid','gap']){
+  const tracker=createObjectiveTracker(),next=frame();tracker.update(input(next));
+  next.game.gameTime=101;next.statistics.blue.barons=1;
+  assert.equal(tracker.update(input(next,2000))[0].count,1);
+  if(interrupt==='suspend')tracker.suspend();
+  if(interrupt==='status')tracker.update(input({status:'AWAITING'},2250));
+  if(interrupt==='invalid')tracker.update(input({...next,statistics:null},2250));
+  const now=interrupt==='gap'?12000:3000;
+  next.game.gameTime=102;next.statistics.blue.barons=0;
+  assert.deepEqual(tracker.update(input(next,now)),[],interrupt);
+  next.game.gameTime++;next.statistics.blue.barons=1;
+  assert.deepEqual(tracker.update(input(next,now+1000)),[],interrupt);
+  next.game.gameTime++;next.statistics.blue.barons=2;
+  const [event]=tracker.update(input(next,now+2000));assert.equal(event.count,2,interrupt);assert.equal(event.delta,1,interrupt);
+ }
+});
+
+test('A reconnect absorbs unseen objectives into its baseline without announcing them on a later rebound',()=>{
+ const tracker=createObjectiveTracker(),next=frame();tracker.update(input(next));tracker.suspend();
+ next.game.gameTime++;next.statistics.red.barons=3;assert.deepEqual(tracker.update(input(next,2000)),[]);
+ for(const [index,total]of [0,1,2,3,4].entries()){
+  next.game.gameTime=102+index;next.statistics.red.barons=total;
+  const events=tracker.update(input(next,3000+index*1000));
+  if(total===4)assert.equal(events[0].delta,1);else assert.deepEqual(events,[]);
+ }
+});
+
+test('Small backwards clock jitter retains history; real seeks and hard reset permit a new timeline',()=>{
+ const tracker=createObjectiveTracker(),next=frame();tracker.update(input(next));
+ next.game.gameTime=101;next.statistics.blue.barons=1;assert.equal(tracker.update(input(next,2000))[0].count,1);
+ next.game.gameTime=99;next.statistics.blue.barons=0;assert.deepEqual(tracker.update(input(next,3000)),[]);
+ next.game.gameTime=100;next.statistics.blue.barons=1;assert.deepEqual(tracker.update(input(next,4000)),[]);
+ next.game.gameTime=101;next.statistics.blue.barons=2;assert.equal(tracker.update(input(next,5000))[0].count,2);
+ for(const [index,target]of [30,500].entries()){
+  const now=6000+index*2000;tracker.suspend();next.game.gameTime=target;next.statistics.blue.barons=0;
+  assert.deepEqual(tracker.update(input(next,now)),[]);
+  next.game.gameTime++;next.statistics.blue.barons=1;assert.equal(tracker.update(input(next,now+1000))[0].count,1);
+ }
+ tracker.reset();next.game.gameTime++;next.statistics.blue.barons=0;assert.deepEqual(tracker.update(input(next,10000)),[]);
+ next.game.gameTime++;next.statistics.blue.barons=1;assert.equal(tracker.update(input(next,11000))[0].count,1);
 });
 
 test('Normal accelerated playback remains live and mass increases produce a bounded notification batch',()=>{

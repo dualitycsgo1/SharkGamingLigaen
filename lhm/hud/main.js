@@ -1,15 +1,17 @@
 import io from 'socket.io-client';
-import {hudIdentity,serverOrigin,teamStats} from './model.js';
+import {hudIdentity,serverOrigin} from './model.js';
 import {renderHud} from './render.js';
 import {createHudView} from './view.js';
 import {createObjectiveTracker} from './objective-events.js';
+import {createObjectiveQueue} from './objective-queue.js';
+import {withLivePlayerStats} from './player-stats.js';
 const query=new URLSearchParams(location.search),root=document.querySelector('#hud');
 const updateHud=createHudView(root);
-const objectiveTracker=createObjectiveTracker(),objectiveKinds=['dragons','barons','heralds','grubs','towers'];
-const objectiveChannels={blue:{active:null,pending:[],timer:null},red:{active:null,pending:[],timer:null}};
-const objectiveDuration=4200;
+const objectiveTracker=createObjectiveTracker();
+const objectiveQueue=createObjectiveQueue({onChange:()=>{if(!stopped)render();}});
 let settings={},context=null,telemetry=null,receivedAt=0,metadataAt=0,server='',metadataEvents=null,lastHTML='',stopped=false,poll;
 let objectiveKey='',objectiveVisible=false,objectiveFrame=null;
+let playerStats=null,playerStatsAt=0,playerStatsServer='',statsPoll;
 const lhmOrigin=new URL(location.origin);if(query.get('port'))lhmOrigin.port=query.get('port');
 const addonOrigin=new URL(location.origin);addonOrigin.port=query.get('addonPort')||'1350';
 const socket=io(lhmOrigin.origin,{reconnection:true});
@@ -27,53 +29,42 @@ function connectMetadata(value){
  metadataEvents=new EventSource(server+'/api/lol/events');
  metadataEvents.onmessage=e=>{try{const data=JSON.parse(e.data);if(data.schema!==1)return;context=data.context;metadataAt=Date.now();render();}catch{}};
 }
-function clearObjectiveEvents(){
- for(const channel of Object.values(objectiveChannels)){
-  clearTimeout(channel.timer);channel.timer=null;channel.active=null;channel.pending=[];
- }
-}
-function resetObjectives(){clearObjectiveEvents();objectiveTracker.reset();objectiveFrame=null;}
+function resetObjectives(hard=false){objectiveQueue.clear();hard?objectiveTracker.reset():objectiveTracker.suspend();objectiveFrame=null;}
 function syncObjectiveState(){
  const key=context?JSON.stringify([context.id,context.game,context.blue?.id,context.red?.id]):'';
  const visible=!!context&&!stopped&&!settings.hidden&&!settings.draft&&query.get('variant')!=='draft'&&telemetry?.status==='IN_PROGRESS';
- if(key!==objectiveKey||visible!==objectiveVisible){resetObjectives();objectiveKey=key;objectiveVisible=visible;}
- if(!visible)clearObjectiveEvents();
-}
-function advanceObjective(side){
- const channel=objectiveChannels[side];
- clearTimeout(channel.timer);channel.timer=null;
- channel.active=channel.pending.shift()||null;
- if(channel.active)channel.timer=setTimeout(()=>{
-  if(stopped||!objectiveVisible){clearObjectiveEvents();return;}
-  advanceObjective(side);render();
- },objectiveDuration);
+ if(key!==objectiveKey||visible!==objectiveVisible){resetObjectives(key!==objectiveKey);objectiveKey=key;objectiveVisible=visible;}
+ if(!visible)objectiveQueue.clear();
 }
 function updateObjectiveEvents(frame,now){
  syncObjectiveState();
- if(frame.status!=='IN_PROGRESS'){objectiveTracker.reset();objectiveFrame=null;return;}
- const current={now,gameTime:frame.game.gameTime,counts:Object.fromEntries(['blue','red'].map(side=>[side,teamStats(frame.statistics,side)]))};
+ if(frame.status!=='IN_PROGRESS'){objectiveTracker.suspend();objectiveFrame=null;return;}
+ const current={now,gameTime:frame.game.gameTime};
  if(objectiveFrame){
   const wallDelta=now-objectiveFrame.now,gameDelta=current.gameTime-objectiveFrame.gameTime;
-  const rollback=['blue','red'].some(side=>objectiveKinds.some(kind=>{
-   const before=objectiveFrame.counts[side][kind],after=current.counts[side][kind];
-   return Number.isSafeInteger(before)&&Number.isSafeInteger(after)&&after<before;
-  }));
-  // Clear a currently displayed announcement as well as tracker history on seek,
-  // reset or reconnect. No queued objective survives into a different timeline.
-  if(wallDelta<0||wallDelta>8000||gameDelta<0||gameDelta>wallDelta/1000*4+5||rollback)resetObjectives();
+  // Only game-clock discontinuities establish a new timeline. OCR counters may
+  // dip without a seek; those must never clear the tracker's capture history.
+  if(wallDelta>=0&&(gameDelta < -2||gameDelta>wallDelta/1000*4+5))resetObjectives(true);
+  else if(wallDelta<0||wallDelta>8000)resetObjectives();
  }
  objectiveFrame=current;
  const detected=objectiveTracker.update({context,telemetry:frame,now});
  if(!objectiveVisible)return;
- for(const event of detected){
-  const channel=objectiveChannels[event.side];
-  if(!channel||channel.active?.id===event.id||channel.pending.some(item=>item.id===event.id))continue;
-  channel.pending.push(event);
-  if(channel.pending.length>3)channel.pending.shift();
-  if(!channel.active)advanceObjective(event.side);
- }
+ objectiveQueue.enqueue(detected);
 }
 async function get(path){const r=await fetch(new URL('/api/'+path,addonOrigin),{signal:AbortSignal.timeout(2000)});if(!r.ok)throw Error('LHM '+r.status);return r.json();}
+const statsOrigin=()=>serverOrigin(settings.player_stats_url||query.get('statsServer')||'http://127.0.0.1:3000');
+async function tickPlayerStats(){
+ try{
+  const next=statsOrigin();
+  if(next!==playerStatsServer){playerStats=null;playerStatsAt=0;playerStatsServer=next;}
+  const response=await fetch(next+'/api/lol/player-stats',{signal:AbortSignal.timeout(1500)});
+  if(!response.ok)throw Error('Player stats '+response.status);
+  const snapshot=await response.json();
+  if(next===statsOrigin()){playerStats=snapshot;playerStatsAt=Date.now();}
+ }catch{playerStats=null;playerStatsAt=0;}
+ finally{if(!stopped){render();statsPoll=setTimeout(tickPlayerStats,500);}}
+}
 async function tick(){
  try{
   const {status}=await get('status');
@@ -90,12 +81,12 @@ async function tick(){
   receivedAt=Date.now();
   updateObjectiveEvents(telemetry,receivedAt);
  }catch{
-  // Preserve the last complete game frame, but never announce objectives recovered
-  // after a failed poll as though they happened during the next fresh update.
-  resetObjectives();
+  // A transient read failure must neither replay a capture nor cut its visible
+  // seven-second announcement short. Drop waiting messages and rebase on recovery.
+  objectiveTracker.suspend();objectiveQueue.clearPending();
  }
  finally{if(!stopped){render();poll=setTimeout(tick,250);}}
 }
-function render(){syncObjectiveState();const stale=Date.now()-receivedAt>5000||Date.now()-metadataAt>15000;const events=Object.values(objectiveChannels).map(channel=>channel.active).filter(Boolean);const html=renderHud({context,telemetry,server,settings,stale,variant:query.get('variant')||'',events});if(html!==lastHTML){updateHud(html);lastHTML=html;}root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
-addEventListener('resize',render);addEventListener('pagehide',()=>{stopped=true;clearTimeout(poll);resetObjectives();metadataEvents?.close();socket.close();});
-connectMetadata(query.get('server')||'http://127.0.0.1:3000');tick();
+function render(){syncObjectiveState();const now=Date.now(),stale=now-receivedAt>5000||now-metadataAt>15000;const events=objectiveQueue.getActive();const live=withLivePlayerStats(telemetry,playerStats,{now,receivedAt:playerStatsAt});const html=renderHud({context,telemetry:live,server,settings,stale,variant:query.get('variant')||'',events,now});if(html!==lastHTML){updateHud(html);lastHTML=html;}root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
+addEventListener('resize',render);addEventListener('pagehide',()=>{stopped=true;clearTimeout(poll);clearTimeout(statsPoll);resetObjectives();metadataEvents?.close();socket.close();});
+connectMetadata(query.get('server')||'http://127.0.0.1:3000');tick();tickPlayerStats();

@@ -1,4 +1,5 @@
 import {teamStats,dragonTypes} from './model.js';
+import {OBJECTIVE_DURATION_MS} from './objective-timing.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const types=new Set(['infernal','mountain','ocean','cloud','hextech','chemtech','elder']);
@@ -13,7 +14,10 @@ const flash=event=>event?`<i class="objective-flash" data-key="flash-${esc(event
 
 export function renderObjectives(statistics,side,event){
  const stats=teamStats(statistics,side),dragons=dragonTypes(statistics,side);
- const recent=dragons.map((type,index)=>({type,index})).slice(-4);
+ // OCR can report a phantom icon even while the independent numeric count is 0.
+ // Only identify drake types when the list agrees with the actual team count.
+ const confirmed=stats.dragons!==null&&dragons.length===stats.dragons?dragons:[];
+ const recent=confirmed.map((type,index)=>({type,index})).slice(-4);
  const tokens=recent.map(({type,index})=>`<span class="dragon-token ${types.has(type)?type:'unknown'}" data-key="${side}-dragon-${index}-${esc(type)}" title="${esc(types.has(type)?type+' drake':'Drake')}">${objectiveIcon(type)}</span>`).join('');
  const vacancies=Array.from({length:Math.max(0,4-recent.length)},(_,i)=>`<span class="dragon-slot" data-key="${side}-empty-dragon-${i}" aria-hidden="true"></span>`).join('');
  const item=kind=>`<div class="objective-stat ${stats[kind]>0?'claimed':''}" data-key="${side}-${kind}" title="${labels[kind]}" aria-label="${labels[kind]}: ${count(stats[kind])}">${objectiveIcon(kind)}<b>${count(stats[kind])}</b>${flash(event?.kind===kind?event:null)}</div>`;
@@ -25,7 +29,13 @@ export function renderObjectiveEvent(event,context){
  const team=context[event.side],type=types.has(event.dragonType)?event.dragonType:null;
  const title=event.kind==='dragons'?`${type?type.toUpperCase()+' ':''}DRAKE`:({barons:'BARON NASHOR',heralds:'RIFT HERALD',grubs:'VOID GRUBS',towers:'TOWER'})[event.kind];
  const action=event.kind==='towers'?'DESTROYED':'SECURED';
- return `<aside class="objective-event ${event.side}" data-key="event-${esc(event.id)}" role="status"><div class="event-emblem">${objectiveIcon(type||event.kind)}</div><div class="event-copy"><span class="event-team">${esc(team.short||team.name)}<i></i>${action}</span><strong>${title}</strong><span class="event-detail">${event.kind==='grubs'&&event.delta>1?'+'+count(event.delta)+' · ':''}${count(event.count)} ${labels[event.kind].toUpperCase()} TOTAL</span></div><div class="event-rule" aria-hidden="true"></div></aside>`;
+ return `<aside class="objective-event ${event.side}" data-key="event-${esc(event.id)}" style="--objective-duration:${OBJECTIVE_DURATION_MS}ms" role="status"><div class="event-emblem">${objectiveIcon(type||event.kind)}</div><div class="event-copy"><span class="event-team">${esc(team.short||team.name)}<i></i>${action}</span><strong>${title}</strong><span class="event-detail">${event.kind==='grubs'&&event.delta>1?'+'+count(event.delta)+' · ':''}${count(event.count)} ${labels[event.kind].toUpperCase()} TOTAL</span></div><div class="event-rule" aria-hidden="true"></div></aside>`;
+}
+
+export function renderObjectiveEvents(events,context){
+ // Fixed parents prevent a still-active red announcement from being moved in
+ // the DOM when the blue announcement enters/exits (and vice versa).
+ return `<div class="objective-events" data-key="objective-events">${['blue','red'].map(side=>`<div class="objective-channel" data-key="objective-channel-${side}">${renderObjectiveEvent(events.find(event=>event.side===side),context)}</div>`).join('')}</div>`;
 }
 
 export function renderObjectiveFlash(event){return flash(event);}
