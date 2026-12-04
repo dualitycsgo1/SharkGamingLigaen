@@ -1,0 +1,69 @@
+import http from 'node:http';
+import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve,extname,sep} from 'node:path';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {defaults,apply,parseRoom,fromDrafter,draftFields,channels} from './lib/state.js';
+const root=fileURLToPath(new URL('.',import.meta.url));
+const host=process.env.HOST||'127.0.0.1', port=Number(process.env.PORT||3000), controlToken=process.env.CONTROL_TOKEN||'';
+if(!['127.0.0.1','localhost','::1'].includes(host)&&controlToken.length<24)throw Error('Remote binding kræver CONTROL_TOKEN med mindst 24 tegn');
+const dir=resolve(process.env.DATA_DIR||resolve(root,'.data'));mkdirSync(dir,{recursive:true});
+const stateFile=resolve(dir,'state.json');
+let state=defaults();
+if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
+const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
+const clients=new Set();
+const equal=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y);};
+function broadcast(){const message=`data: ${JSON.stringify({...state,serverTime:Date.now()})}\n\n`;for(const c of clients)c.write(message);}
+function save(next){writeFileSync(stateFile+'.tmp',JSON.stringify(next));renameSync(stateFile+'.tmp',stateFile);state=next;broadcast();}
+function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
+async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>65536)throw Object.assign(Error('Request for stor'),{status:413});}try{return JSON.parse(raw);}catch{throw Error('Ugyldig JSON');}}
+function authorize(req){if(controlToken&&!equal(req.headers.authorization,`Bearer ${controlToken}`))throw Object.assign(Error('Indtast producentnøglen under Forbindelse'),{status:401});
+ if(req.headers.origin){const origin=new URL(req.headers.origin);if(origin.host!==req.headers.host)throw Object.assign(Error('Ukendt origin'),{status:403});}}
+let lastImport=0;
+const server=http.createServer(async(req,res)=>{
+ try {
+  const url=new URL(req.url,'http://localhost');
+  // Prevent DNS rebinding on the default local-only server.
+  if(['127.0.0.1','localhost','::1'].includes(host)&&!['localhost','127.0.0.1','[::1]'].includes(new URL('http://'+req.headers.host).hostname))return json(res,403,{error:'Ukendt host'});
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+  if(req.method==='GET'&&url.pathname==='/api/state')return json(res,200,{...state,serverTime:Date.now(),protected:!!controlToken});
+  if(req.method==='GET'&&url.pathname==='/api/events'){
+   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});clients.add(res);res.write(`data: ${JSON.stringify({...state,serverTime:Date.now()})}\n\n`);
+   const keep=setInterval(()=>res.write(': keepalive\n\n'),15000);req.on('close',()=>{clearInterval(keep);clients.delete(res);});return;
+  }
+  if(req.method==='POST'&&url.pathname==='/api/bridge'){
+   if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});
+   const b=await body(req),room=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
+   const data=draftFields(b.data),next=structuredClone(state);next.bridge={room,game,data,receivedAt:Date.now()};
+   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow))Object.assign(s,data);}
+   // Heartbeats should not invalidate the editor's optimistic revision.
+   if(JSON.stringify(next.preview)!==JSON.stringify(state.preview)||JSON.stringify(next.program)!==JSON.stringify(state.program))next.revision++;
+   save(next);return json(res,200,{ok:true});
+  }
+  if(req.method==='POST'){
+   authorize(req);
+   if(url.pathname==='/api/bridge-key')return json(res,200,{key:bridgeToken});
+   const b=await body(req);
+   if(url.pathname==='/api/action'){save(apply(state,b));return json(res,200,state);}
+   if(url.pathname==='/api/drafter'){
+    const id=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
+    const test=['test-draft-id','test-series-id'].includes(id);
+    if(!test&&!process.env.DRAFTER_API_KEY)throw Error('DRAFTER_API_KEY mangler i .env. Live bruger browser-bridge; API-import kræver abonnement.');
+    if(Date.now()-lastImport<3000)throw Error('Vent tre sekunder mellem importer');lastImport=Date.now();
+    const response=await fetch(`https://api.drafter.lol/api/${test?'test/draft-data':'drafts'}/${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${test?'DRAFTER-KEY123':process.env.DRAFTER_API_KEY}`},signal:AbortSignal.timeout(10000),redirect:'error'});
+    if(!response.ok)throw Error(`Drafter API: ${response.status}${response.status===404?' – draft ikke afsluttet eller ukendt ID':''}`);
+    return json(res,200,{data:fromDrafter(await response.json(),game)});
+   }
+  }
+  if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'Metode ikke tilladt'});
+  let path=url.pathname==='/'?'/index.html':url.pathname;
+  if(/^\/output\/(pause|studio|ingame)$/.test(path))path='/output.html';
+  const base=resolve(root,'public'),file=resolve(base,'.'+decodeURIComponent(path));
+  if(!file.startsWith(base+sep))return json(res,403,{error:'Afvist sti'});
+  const data=readFileSync(file),type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'}[extname(file)]||'application/octet-stream';
+  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"});res.end(req.method==='HEAD'?undefined:data);
+ }catch(error){if(res.headersSent){res.end();return;}json(res,error.code==='ENOENT'?404:error.status||400,{error:error.code==='ENOENT'?'Ikke fundet':error.message});}
+});
+server.listen(port,host,()=>console.log(`Shark Control: http://${host}:${server.address().port}\nOBS: /output/pause · /output/studio · /output/ingame`));
+function shutdown(){for(const c of clients)c.end();server.close(()=>process.exit(0));}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
