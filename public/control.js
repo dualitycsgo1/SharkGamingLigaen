@@ -3,16 +3,17 @@ import {mountSetup,mountRundown,connectBridge,cueNames} from './production-contr
 import {mountLeagueControls,readLeagueSelection} from './league-controls.js';
 import {mountCountdownControls} from './countdown-controls.js';
 import {mergeControllerState} from './control-state.js';
+import {mountProducerAuth} from './producer-auth.js';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const screens=['01-Starting-Soon.png','02-Be-Right-Back.png','05-Technical-Pause.png','03-Stream-Ending.png','04-Stream-Offline.png'];
 const labels=['Starting soon','Kort pause','Teknisk pause','Tak for i dag','Offline'];
 const banners=['04-Powered-By-Banner.png','01-Use-Code-Lower-Third.png','02-My-PC-Square.png','03-Fullscreen-CTA.png'];
 const bannerLabels=['Powered by Shark','Use code · Lower third','My PC · Kvadrat','Fullscreen CTA'];
-let state,channel='setup',dirty=false,editRevision=0,connected=false,busy=false;
+let state,channel='setup',dirty=false,editRevision=0,connected=false,busy=false,setupEditor=null;
 const names={setup:'Setup',pause:'Pause',studio:'Studio',ingame:'In Game',interview:'Interview'};
 const subtitles={setup:'Division, kamp og draft.',pause:'Pausegrafikker og nedtælling.',studio:'Grafik over kamerabilledet.',ingame:'Sponsorrotation.',interview:'Spillerinterview · fuldskærm.'};
 function notice(message=''){$('#notice').textContent=message;}
-async function post(path,data={}){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${sessionStorage.getItem('controlToken')||''}`},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Error(result.error||'Serverfejl');return result;}
+async function post(path,data={}){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${sessionStorage.getItem('controlToken')||''}`},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Object.assign(Error(result.error||'Serverfejl'),{status:r.status});return result;}
 function flags(){
  countdown.setAvailability({connected,busy});
  $('#take').disabled=channel==='setup'||!connected||dirty||busy;$('#blackout').disabled=!connected||busy;
@@ -30,8 +31,8 @@ const countdown=mountCountdownControls({root:$('#global-countdown'),onCommand:as
 const input=(name,label,value,type='text',attrs='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
 const check=(name,label,value)=>`<label><input type="checkbox" name="${name}" ${value?'checked':''}>${label}</label>`;
 function renderEditor(){
- if(!state)return;delete $('#editor').dataset.setupOwner;delete $('#editor').dataset.interviewOwner;editRevision=state.revision;
- if(channel==='setup'){mountSetup({root:$('#editor'),state,getState:()=>state,post,action,onDirty:()=>{dirty=true;flags();},onDone:next=>{dirty=false;accept(next);select('pause');notice('Kampen er klar i LHM-HUD’en. Forbinder Draft Bridge…');connectBridge(post).then(r=>notice(r.ok?(r.worker?'Setup gemt. Serveren åbner draften automatisk.':'Setup gemt. Bridge tilkoblet; åbn draften i Chrome.'):r.error)).catch(e=>notice(e.message));}});return;}
+ if(!state)return;setupEditor=null;delete $('#editor').dataset.setupOwner;delete $('#editor').dataset.interviewOwner;editRevision=state.revision;
+ if(channel==='setup'){setupEditor=mountSetup({root:$('#editor'),state,getState:()=>state,post,action,onDirty:()=>{dirty=true;flags();},onDone:next=>{dirty=false;accept(next);select('pause');notice('Kampen er klar i LHM-HUD’en. Forbinder Draft Bridge…');connectBridge(post).then(r=>notice(r.ok?(r.worker?'Setup gemt. Serveren åbner draften automatisk.':'Setup gemt. Bridge tilkoblet; åbn draften i Chrome.'):r.error)).catch(e=>notice(e.message));}});return;}
  const s=state.preview[channel];
  if(channel==='interview'){mountInterview({root:$('#editor'),state,post,stage:async scene=>{const ok=await action('stage',{scene});if(ok){dirty=false;renderEditor();flags();}return ok;},onDirty:()=>{dirty=true;flags();},discard:()=>{dirty=false;renderEditor();flags();},notice});return;}
  if(state.setup&&channel!=='ingame'){mountRundown({root:$('#editor'),state,getState:()=>state,channel,stage:async scene=>{const ok=await action('stage',{scene});if(ok){dirty=false;renderEditor();flags();}return ok;},onDirty:()=>{dirty=true;flags();},action,post,notice});tick();return;}
@@ -61,8 +62,11 @@ function select(c){if(dirty){notice('Opdatér preview eller genindlæs felterne,
 $('#take').onclick=()=>action('take');$('#blackout').onclick=()=>action('blackout');
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!$('#take').disabled)action('take');}});
 document.querySelectorAll('[data-channel]').forEach(b=>b.onclick=()=>select(b.dataset.channel));
-$('#settings-button').onclick=()=>$('#settings').showModal();$('#token').value=sessionStorage.getItem('controlToken')||'';
-$('#save-token').onclick=()=>{sessionStorage.setItem('controlToken',$('#token').value);$('#settings').close();notice('Producentnøgle gemt i denne fane.');};
+$('#settings-button').onclick=()=>$('#settings').showModal();
+mountProducerAuth({form:$('#producer-auth'),input:$('#token'),button:$('#save-token'),status:$('#token-status'),onAuthenticated:async catalog=>{
+ if(channel==='setup')await setupEditor?.refreshLeagues(catalog);
+ notice('Producentnøglen er godkendt og gemt i denne fane.');
+}});
 $('#bridge-key').onclick=async()=>{try{const {key}=await post('/api/bridge-key');$('#bridge-secret').hidden=false;$('#bridge-secret').value=key;}catch(e){notice(e.message);$('#settings').close();}};
 $('#all-links').innerHTML=['pause','studio','ingame','interview'].map(c=>`<a href="/output/${c}" target="_blank">${location.origin}/output/${c}</a>`).join('');
 $('#copy-source').onclick=async()=>{try{await navigator.clipboard.writeText($('#source-link').href);notice('OBS-URL kopieret.');}catch{notice('Kopiér URL’en fra linket. Browseren tillader ikke clipboard her.');}};

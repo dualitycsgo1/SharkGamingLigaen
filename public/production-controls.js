@@ -11,19 +11,21 @@ export async function connectBridge(post,forceExtension=false){
 }
 export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty,action}){
  const owner=secureRandomUUID();root.dataset.setupOwner=owner;
- let step=1,leagues=[],data=null,leagueId=state.setup?.leagueId||'',matchId=state.setup?.matchId||'',draftUrl=state.setup?.draftUrl||'',interval=state.setup?.interval||14,error='',loading=false;
+ let step=1,leagues=[],data=null,leagueId=state.setup?.leagueId||'',matchId=state.setup?.matchId||'',draftUrl=state.setup?.draftUrl||'',interval=state.setup?.interval||14,error='',errorStatus=0,leagueError='',loading=false,leagueRequest=0,leaguesLoaded=false;
  let manualFormat=(state.setup?.formatSource||state.setup?.series?.formatSource)==='manual'?(state.setup.format||state.setup.series?.format||''):'';
+ const current=()=>root.isConnected&&root.dataset.setupOwner===owner;
+ const divisionOptions=chosen=>`<option value="">Vælg division…</option>${leagues.map(league=>`<option value="${esc(league.id)}" ${league.id===chosen?'selected':''}>${esc(league.name)}</option>`).join('')}`;
  const render=()=>{
-  if(!root.isConnected||root.dataset.setupOwner!==owner)return;
+  if(!current())return;
   const match=data?.matches.find(value=>value.id===matchId);
   const sheetFormat=parseSeriesFormat(match?.format);
   const selectedFormat=sheetFormat?.format||manualFormat;
   const teamName=id=>data?.teams.find(team=>team.id===id)?.name||'';
   let content;
-  if(step===1)content=`<h3>Hvilken division dækker I?</h3><label>Division<select name="division" ${loading?'disabled':''}><option value="">Vælg division…</option>${leagues.map(league=>`<option value="${esc(league.id)}" ${league.id===leagueId?'selected':''}>${esc(league.name)}</option>`).join('')}</select></label><p>Hold, stillinger og kampprogram hentes fra divisionens ark.</p>`;
+  if(step===1)content=`<h3>Hvilken division dækker I?</h3><label>Division<select name="division" ${loading?'disabled':''}>${divisionOptions(leagueId)}</select></label><p>Hold, stillinger og kampprogram hentes fra divisionens ark.</p>`;
   else if(step===2)content=`<h3>Vælg dagens kamp</h3><p>${esc(data?.name)} · ${data?.matches.length||0} kampe</p><label>Kamp<select name="match" required><option value="">Vælg kamp…</option>${data.matches.map(value=>`<option value="${esc(value.id)}" ${value.id===matchId?'selected':''}>${esc(value.date)} · ${esc(value.time)} — ${esc(teamName(value.team1Id))} / ${esc(teamName(value.team2Id))}${value.completed?' · Afsluttet':''}</option>`).join('')}</select></label>${renderSetupFormat(match,manualFormat)}${data.stale?'<p class="info">Gemte data: Sheets kunne ikke opdateres.</p>':''}`;
   else content=`<h3>Forbind live draft</h3><label>Draft-URL<input name="draftUrl" type="url" required value="${esc(draftUrl)}" placeholder="https://drafter.lol/draft/…?game=1"></label><label>Pauserotation · sekunder per grafik<input name="interval" type="number" min="8" max="60" value="${esc(interval)}" required></label><div class="setup-summary"><b>${esc(data.name)}</b><p>${esc(teamName(match?.team1Id))} <span>vs</span> ${esc(teamName(match?.team2Id))}</p><small class="setup-summary-format">${seriesFormatLabel(selectedFormat)}</small></div><p>LHM-HUD’en bruger kampen straks, når du trykker Klargør produktion. Pause og Studio klargøres i preview; OBS-program skifter ved TAKE.</p><p class="setup-footnote">Server-bridgen åbner draften automatisk, når Chromium-workeren er installeret. Chrome-udvidelsen kan bruges som alternativ.</p>`;
-  root.innerHTML=`<div class="setup-wrap">${getState().setup?.lol?'<div data-setup-sides></div>':''}<div class="setup-intro"><span class="eyebrow">KAMPDAGENS OPSÆTNING</span><h2>Kampopsætning</h2></div><ol class="setup-steps">${['Division','Kamp','Draft & forbindelse'].map((label,index)=>`<li class="${step===index+1?'current':step>index+1?'done':''}"><span>${index+1}</span>${label}</li>`).join('')}</ol><form id="setup-form" class="setup-card">${content}<p class="setup-error" role="alert">${esc(error)}</p><div class="setup-actions">${step>1?`<button type="button" id="setup-back" ${loading?'disabled':''}>Tilbage</button>`:''}<button class="primary" type="submit" ${loading?'disabled':''}>${loading?'Henter…':step===3?'Klargør produktion':'Fortsæt'}</button></div></form></div>`;
+  root.innerHTML=`<div class="setup-wrap">${getState().setup?.lol?'<div data-setup-sides></div>':''}<div class="setup-intro"><span class="eyebrow">KAMPDAGENS OPSÆTNING</span><h2>Kampopsætning</h2></div><ol class="setup-steps">${['Division','Kamp','Draft & forbindelse'].map((label,index)=>`<li class="${step===index+1?'current':step>index+1?'done':''}"><span>${index+1}</span>${label}</li>`).join('')}</ol><form id="setup-form" class="setup-card">${content}<p class="setup-error" data-setup-league-error role="alert">${esc(leagueError)}</p><p class="setup-error" data-setup-form-error role="alert">${esc(error)}</p><div class="setup-actions">${step>1?`<button type="button" id="setup-back" ${loading?'disabled':''}>Tilbage</button>`:''}<button class="primary" type="submit" ${loading?'disabled':''}>${loading?'Henter…':step===3?'Klargør produktion':'Fortsæt'}</button></div></form></div>`;
   const sides=root.querySelector('[data-setup-sides]');if(sides&&action)mountSideControls({root:sides,state:getState(),getState,action});
   const form=root.querySelector('form');
   root.querySelector('#setup-back')?.addEventListener('click',()=>{
@@ -38,7 +40,7 @@ export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty,ac
   form.oninput=()=>onDirty();
   form.onsubmit=async event=>{
    event.preventDefault();if(loading)return;
-   const values=new FormData(event.target);error='';
+   const values=new FormData(event.target);error='';errorStatus=0;
    try{
     if(step===1){
      const chosen=values.get('division');if(!chosen)throw Error('Vælg en division');
@@ -60,11 +62,32 @@ export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty,ac
      const next=await post('/api/setup',{leagueId,matchId,draftUrl,interval,...(override?{format:manualFormat}:{}),revision:getState().revision});
      onDone(next);return;
     }
-   }catch(cause){error=cause.message;}
+   }catch(cause){error=cause.message;errorStatus=cause.status||0;}
    finally{loading=false;render();}
   };
  };
- render();post('/api/leagues').then(result=>{leagues=result.leagues;render();}).catch(cause=>{error=cause.message;render();});
+ const refreshLeagues=async supplied=>{
+  const request=++leagueRequest;
+  try{
+   const result=supplied??await post('/api/leagues');
+   if(!current()||request!==leagueRequest)return false;
+   if(!Array.isArray(result?.leagues))throw Error('Serveren sendte en ugyldig divisionsliste.');
+   const select=root.querySelector('[name="division"]');
+   const chosen=select?(leaguesLoaded?select.value:select.value||leagueId):leagueId;
+   leagues=result.leagues;leaguesLoaded=true;leagueError='';
+   // Keep the wizard step, draft fields, selected match and focused DOM nodes.
+   if(select){select.innerHTML=divisionOptions(chosen);select.value=chosen;}
+   const leagueNotice=root.querySelector('[data-setup-league-error]');if(leagueNotice)leagueNotice.textContent='';
+   if(errorStatus===401||errorStatus===403){error='';errorStatus=0;const formNotice=root.querySelector('[data-setup-form-error]');if(formNotice)formNotice.textContent='';}
+   return true;
+  }catch(cause){
+   if(!current()||request!==leagueRequest)return false;
+   leagueError=cause.message;const leagueNotice=root.querySelector('[data-setup-league-error]');if(leagueNotice)leagueNotice.textContent=leagueError;
+   return false;
+  }
+ };
+ render();void refreshLeagues();
+ return {refreshLeagues};
 }
 export function mountRundown({root,state,getState=()=>state,channel,stage,onDirty,action,post,notice}){
  const s=state.preview[channel],setup=state.setup;
