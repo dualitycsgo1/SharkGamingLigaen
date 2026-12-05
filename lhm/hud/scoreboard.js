@@ -18,13 +18,15 @@ function playerRow(player,side,index,origin){
  const id=player?`${side}:${identity(player)||'slot-'+index}`:`${side}:empty-${index}`;
  const role=roleId(player?.role);
  const champion=player?.championName||'';
+ const fullTag=String(player?.tag||'—');
+ const tag=fullTag.split('#')[0].trim()||fullTag;
  const championId=Object.hasOwn(champions,champion)?champions[champion]:null;
  const portrait=championId&&origin?`<img class="scoreboard__portrait-image" data-key="portrait-image" src="${esc(origin)}/champions/${championId}/icon" alt="">`:'';
  const cell=(key,value)=>`<span class="scoreboard__stat scoreboard__stat--${key}" role="cell" data-key="${key}">${number(value)}</span>`;
  return `<div class="scoreboard__row${player?.isDead?' is-dead':''}${player?'':' is-empty'}" role="row" data-key="player:${esc(id)}" style="--scoreboard-row-delay:${20+index*28}ms">
   <span class="scoreboard__role" role="cell" data-key="role">${role?`<img data-key="role-image" src="assets/roles/${role}.png" alt="${esc(role.toUpperCase())}">`:'<span class="scoreboard__role-empty" aria-hidden="true">—</span>'}</span>
   <span class="scoreboard__portrait" role="cell" data-key="portrait">${portrait}<span class="scoreboard__level" data-key="level">${number(player?.level)}</span><span class="scoreboard__death-mark" data-key="death-mark" aria-hidden="true">×</span></span>
-  <span class="scoreboard__identity" role="cell" data-key="identity"><strong class="scoreboard__tag" data-key="tag">${esc(player?.tag||'—')}</strong><span class="scoreboard__champion-name" data-key="champion-name"><span class="scoreboard__death-label" data-key="death-label">DEAD</span><span data-key="champion-text">${esc(champion||'AFVENTER DATA')}</span></span></span>
+  <span class="scoreboard__identity" role="cell" data-key="identity"><strong class="scoreboard__tag" data-key="tag" title="${esc(fullTag)}">${esc(tag)}</strong><span class="scoreboard__champion-name" data-key="champion-name"><span class="scoreboard__death-label" data-key="death-label">DEAD</span><span data-key="champion-text">${esc(champion||'AFVENTER DATA')}</span></span></span>
   ${cell('kills',player?.scores?.kills)}${cell('deaths',player?.scores?.deaths)}${cell('assists',player?.scores?.assists)}${cell('cs',player?.scores?.creepScore)}
  </div>`;
 }

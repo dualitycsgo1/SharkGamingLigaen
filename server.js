@@ -1,5 +1,6 @@
 import {createLolBridge} from './lib/lol-http.js';
 import {migrateLolMatch} from './lib/lol.js';
+import {migrateCountdown} from './lib/countdown.js';
 import {seriesSummary} from './lib/series.js';
 import {createSseClient} from './lib/sse.js';
 import {interviewScene} from './lib/interview.js';
@@ -26,7 +27,8 @@ let state=defaults();
 if(existsSync(stateFile)){state=JSON.parse(readFileSync(stateFile,'utf8'));if(state.version!==1)throw Error('Ukendt state-version');}
 for(const bus of ['preview','program'])state[bus].interview??=structuredClone(defaults().preview.interview);
 state.blackout.interview??=false;
-if(migrateLolMatch(state)){writeFileSync(stateFile+'.tmp',JSON.stringify(state));renameSync(stateFile+'.tmp',stateFile);}
+const countdownMigrated=migrateCountdown(state),lolMigrated=migrateLolMatch(state);
+if(countdownMigrated||lolMigrated){writeFileSync(stateFile+'.tmp',JSON.stringify(state));renameSync(stateFile+'.tmp',stateFile);}
 const bridgeToken=process.env.BRIDGE_TOKEN||randomBytes(24).toString('hex');
 let workerProcess;const workerEnabled=process.env.DRAFT_WORKER_ENABLED!=='false'&&existsSync(resolve(root,'worker/node_modules/playwright'));
 let worker={enabled:workerEnabled,status:workerEnabled?'starting':'unavailable',updatedAt:Date.now()};

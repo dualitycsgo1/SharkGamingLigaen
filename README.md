@@ -45,7 +45,9 @@ Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer s
 - Begge holds teoretiske placering ved sejr/nederlag.
 - Holdkort for hold 1 og hold 2.
 
-Et klik på et enkelt indslag klargør en fast grafik i preview og slår rotation fra i dette preview. Den igangværende programrotation fortsætter indtil næste TAKE. Alle OBS-klienter deler samme rotationsstart. Timerknapper styrer program direkte; TAKE nulstiller timeren til den valgte varighed.
+Et klik på et enkelt indslag klargør en fast grafik i preview og slår rotation fra i dette preview. Den igangværende programrotation fortsætter indtil næste TAKE. Alle OBS-klienter deler samme rotationsstart.
+
+**Global nedtælling** er tilgængelig på alle controllerens faner. Skriv minutter:sekunder og vælg **Anvend tid**; det ændrer straks den fælles tid i preview og program uden TAKE. Start, Pause og Nulstil styrer samme ur. Anvend tid bevarer Kører/Pause; Nulstil sætter uret på pause og gendanner senest anvendte tid. TAKE, grafikskift, skjul/vis, Setup og servergenstart nulstiller aldrig nedtællingen. Et kørende ur fortsætter også, mens grafikken er skjult eller genindlæses. Vis/skjul timer på en grafik ændrer kun synligheden. Tiden gemmes i serverens produktionstilstand; en eksisterende timer bevares ved opgraderingen. Dette ur er uafhængigt af LoL-kampuret og objective-timerne.
 
 Scenarier giver **3 point for sejr og 0 for nederlag**. Regel 6.5 afgør pointlighed: to hold sammenlignes på indbyrdes opgør, tre eller flere på en intern pointstilling. Derefter bruges samlet map-difference fra alle afsluttede kampserier. Når en gruppe deles, starter de resterende pointlige hold forfra med indbyrdes opgør/intern stilling. Uafgjorte grupper vises som interval; administratorerne fastsætter tiebreaker-kampe. Alle mulige slutscorer medregnes (fx 2–0 og 2–1 i BO3), begrænset af allerede spillede maps. Derfor kan et interval også skyldes den endnu ukendte mapscore. Øvrige kampe fastholdes, og afsluttede kampe får ikke point igen. Manglende mapresultater giver ingen projektion. Den almindelige stillingsgrafik viser fortsat placeringerne fra Google Sheets.
 
@@ -67,6 +69,8 @@ BO1 har én sejrmarkering, BO3 har to, og BO5 har tre under hvert hold. Resultat
 Format fra Sheetet har forrang. Alle 171 kampe i de fire divisionsark var BO3 ved kontrollen den 5. december 2026; BO5 understøttes også. Ukendt format bliver ikke automatisk til BO3. De oprindelige totalscorer fra Sheetet indgår som seriens udgangspunkt; games i det importerede resultat kan ikke registreres igen. Nye registreringer gemmes lokalt og bevares efter servergenstart og fornyet Setup af samme kamp. En ny kamp starter sin egen serie. Der skrives **ikke** resultater tilbage til Google Sheets.
 
 Seriekontrol opdaterer LHM direkte og klargør grafikkerne i preview. OBS-program ændres fortsat kun ved TAKE. Den eksisterende HUD 1.3.0 understøtter markeringerne; denne controllerfunktion kræver opdateret/genstartet Node-server og genindlæsning af kontrolpanelet.
+
+**Byt Blue / Red** findes under **Serie & game-resultat** i Pause/Studio og under **Aktiv kamp** i Setup. Den viste sidefordeling og HUD'en ændres straks. Serieresultater følger holdets ID ved sideskift; de nulstilles ikke. Studio-grafikken opdateres ved TAKE.
 
 ## Data og holdkort
 

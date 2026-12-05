@@ -1,5 +1,6 @@
 import {champions} from './champions.js';
 import {logo} from './league-output.js';
+import {countdownSeconds,countdownText} from './countdown-view.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v===null||v===undefined?'—':esc(v);
 const championImage=(name,kind)=>champions[name]?`<img class="champion-art" src="/champions/${champions[name]}/${kind}" alt="">`:'';
@@ -7,7 +8,6 @@ const roles=['TOP','JUNGLE','MID','BOT','SUPPORT'];
 const roleIcons={TOP:'top',TOPLANE:'top',JUNGLE:'jungle',JGL:'jungle',JG:'jungle',MID:'mid',MIDDLE:'mid',MIDLANE:'mid',BOT:'bot',BOTTOM:'bot',ADC:'bot',AD:'bot',SUPPORT:'support',SUP:'support',SUPP:'support'};
 function roleLabel(role){const icon=roleIcons[String(role).trim().toUpperCase()];return `<span class="roster-role">${icon?`<img class="role-icon" src="/assets/roles/${icon}.png" alt="" aria-hidden="true">`:''}<span>${esc(role)}</span></span>`;}
 
-const clock=n=>`${String(Math.floor(Math.max(0,n)/60)).padStart(2,'0')}:${String(Math.max(0,n)%60).padStart(2,'0')}`;
 function roster(team){return Array.from({length:5},(_,i)=>({role:team?.players?.[i]?.role||roles[i],name:team?.players?.[i]?.name||'Ikke oplyst'}));}
 const brand='<img src="/assets/liga-white.svg" alt="Shark Gaming Ligaen">';
 export function pauseCue(s,now,bus){
@@ -29,12 +29,12 @@ function projection(s){
  const result=(t,outcome)=>{const x=p.teams.find(x=>x.id===t.id)[outcome];return `<div class="projection-result"><strong>${place(x)}</strong><span>${x.points} <small>POINT</small></span></div>`;};
  return `<div class="projection-comparison">${identity(teams[0])}<div class="projection-results"><div class="projection-column-label">MULIG PLACERING</div>${[['win','SEJR'],['loss','NEDERLAG']].map(([key,label])=>`<div class="projection-row">${result(teams[0],key)}<span class="projection-outcome">${label}</span>${result(teams[1],key)}</div>`).join('')}</div>${identity(teams[1])}</div><p class="projection-note">Øvrige resultater uændret · Interval ved mapscore eller tiebreak</p>`;
 }
-export function pauseGraphic(s,cue,now,bus){
+export function pauseGraphic(s,cue,now,bus,countdown=s.timer){
  if(!s.production||!s.league)return null;
  const title={match:'Næste kamp',standings:'Stillingen',today:'Øvrige kampe i dag',projection:'På spil',lineup1:'Holdkort',lineup2:'Holdkort'}[cue];
  const content={match:()=>match(s),standings:()=>standings(s),today:()=>today(s),projection:()=>projection(s),lineup1:()=>lineup(s.league.team1),lineup2:()=>lineup(s.league.team2)}[cue]();
- const seconds=bus==='preview'?s.duration:s.timer.endAt===null?s.timer.remaining:Math.ceil((s.timer.endAt-now)/1000);
- return `<section class="broadcast-page cue-${cue}"><header class="broadcast-header"><img class="cvi-shark-logo" src="/assets/Shark-Gaming-Logo-600px.png" alt="Shark Gaming"><div class="broadcast-title"><span class="broadcast-label">${esc(s.league.name)} <i>/</i> ${esc(s.league.season)}</span><h1>${title}</h1></div>${brand}</header><div class="broadcast-content">${content}</div><footer class="broadcast-footer"><span>SHARK GAMING LIGAEN</span><div class="rotation-progress">${['match','standings','today','projection','lineup1','lineup2'].map(c=>`<i class="${c===cue?'active':''}"></i>`).join('')}</div>${s.showTimer?`<div class="broadcast-timer"><span>START OM</span><strong>${clock(Math.ceil(seconds))}</strong></div>`:`<span>${esc(s.league.name)}</span>`}</footer></section>`;
+ const seconds=countdownSeconds(countdown,now);
+ return `<section class="broadcast-page cue-${cue}"><header class="broadcast-header"><img class="cvi-shark-logo" src="/assets/Shark-Gaming-Logo-600px.png" alt="Shark Gaming"><div class="broadcast-title"><span class="broadcast-label">${esc(s.league.name)} <i>/</i> ${esc(s.league.season)}</span><h1>${title}</h1></div>${brand}</header><div class="broadcast-content">${content}</div><footer class="broadcast-footer"><span>SHARK GAMING LIGAEN</span><div class="rotation-progress">${['match','standings','today','projection','lineup1','lineup2'].map(c=>`<i class="${c===cue?'active':''}"></i>`).join('')}</div>${s.showTimer?`<div class="broadcast-timer"><span>START OM</span><strong data-countdown-value>${countdownText(seconds)}</strong></div>`:`<span>${esc(s.league.name)}</span>`}</footer></section>`;
 }
 export function studioGraphic(s){
  if(s.graphic==='clear')return '';

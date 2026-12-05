@@ -40,6 +40,15 @@ test('Absent telemetry stays unknown and preserves five empty rows per side',()=
  assert.equal(renderScoreboard({context:null}), '');
 });
 
+test('Compact scoreboard shows the nickname while retaining the complete Riot identity',()=>{
+ const nickname='Quietscheentchen',tag=nickname+'#9518';
+ const html=render({telemetry:{players:[{team:'ORDER',riotId:tag,championName:'Aatrox'}]}});
+ assert.match(html,new RegExp(`data-key="tag" title="${tag}">${nickname}</strong>`));
+ assert.match(html,/data-key="player:blue:quietscheentchen#9518"/);
+ const alias=render({context:{...context,blue:{...context.blue,players:[{name:'Broadcast Name',inGameName:tag,role:'TOP'}]}},telemetry:{players:[{team:'ORDER',riotId:tag,championName:'Aatrox'}]}});
+ assert.match(alias,/data-key="tag" title="Broadcast Name">Broadcast Name<\/strong>/);
+});
+
 test('Untrusted names are escaped and image sources are limited to known local assets and champions',()=>{
  const malicious='<img src=x onerror="bad()">';
  const html=render({context:{...context,league:malicious,blue:{...context.blue,name:malicious,logo:'https://example.com/tracker.png',players:[]}},telemetry:{players:[{team:'ORDER',summonerName:malicious,championName:'constructor'}]}});

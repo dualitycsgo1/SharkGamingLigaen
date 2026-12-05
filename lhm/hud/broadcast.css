@@ -1,4 +1,7 @@
 .matchbar{position:absolute;top:0;left:400px;right:400px;height:72px;display:grid;grid-template-columns:1fr 132px 1fr;z-index:4;filter:drop-shadow(0 4px 9px #0007)}
+/* Opaque backing masks the native spectator frame without enlarging our stat boxes. */
+.matchbar:before{content:'';position:absolute;top:0;left:-4px;right:-4px;height:72px;background:#060c18;z-index:-1;pointer-events:none}
+.matchbar:after{content:'';position:absolute;top:72px;left:calc(50% - 200px);width:400px;height:28px;background:#060c18;clip-path:polygon(0 0,100% 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);z-index:-1;pointer-events:none}
 .team{--team-accent:#467dff;position:relative;display:flex;align-items:center;gap:10px;height:72px;padding:8px 14px;background:linear-gradient(115deg,#101d39 0%,#091326 70%);border-bottom:3px solid var(--team-accent);overflow:hidden}
 .team:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 58%,#ffffff04 58%,#ffffff04 64%,transparent 64%);border-top:1px solid #ffffff0f}
 .team.red{--team-accent:#35ded5;flex-direction:row-reverse;text-align:right;background:linear-gradient(245deg,#101d39 0%,#091326 70%)}

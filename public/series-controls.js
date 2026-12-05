@@ -1,3 +1,4 @@
+import {renderSideControls,sideSwapPayload} from './side-controls.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const record=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;
@@ -66,6 +67,7 @@ export function renderSeriesControls(state,{busy=false,error=''}={}){
  return `<section class="series-controls" aria-label="Serie og game-resultat" aria-busy="${busy}">
   <div class="series-controls__heading"><div><h3>Serie &amp; game-resultat</h3><p>Seriescore opdateres straks i HUD’en. Kræver ikke TAKE.</p></div><div class="series-controls__format"><strong>${view.format}</strong><span>Først til ${view.winsNeeded} ${view.winsNeeded===1?'sejr':'sejre'}</span><small>${view.formatSource==='manual'?'Valgt i Setup':'Format fra arket'}</small></div></div>
   ${completed?`<div class="series-controls__complete" role="status">${esc(seriesWinner.name)} har vundet serien <strong>${teams[0].score}–${teams[1].score}</strong>.</div>`:''}
+  ${renderSideControls(state,{busy})}
   <div class="series-controls__gamebar"><label>Aktuelt game<select data-series-game ${busy?'disabled':''}>${Array.from({length:view.bestOf},(_,i)=>i+1).map(number=>`<option value="${number}" ${number===game?'selected':''} ${completed&&number>decidedGame?'disabled':''}>${esc(gameLabel(number))}</option>`).join('')}</select></label><div class="series-controls__games" aria-label="Seriens games">${Array.from({length:view.bestOf},(_,i)=>i+1).map(number=>`<span class="series-controls__game${number===game?' is-current':''}${results[number]?' is-recorded':''}${number<=baseGames?' is-imported':''}" title="${esc(gameLabel(number))}" ${number===game?'aria-current="true"':''}>${number<=baseGames?'↗':results[number]?'✓':'·'} <b>G${number}</b></span>`).join('')}</div>${winner&&game<view.bestOf?`<button type="button" data-series-next="${game+1}" ${busy||completed?'disabled':''}>Gå til game ${game+1} →</button>`:''}</div>
   <div class="series-controls__teams">${teams.map((team,index)=>`<article class="series-controls__team${winner?.id===team.id?' is-winner':''}" data-series-team="${esc(team.id)}"><div class="series-controls__identity">${teamLogo(team)}<div><strong>${esc(team.name)}</strong><span>${Array.from({length:view.winsNeeded},(_,i)=>`<i class="${i<team.score?'is-won':''}" aria-hidden="true"></i>`).join('')}</span></div><b class="series-controls__score" aria-label="${team.score} game-sejre">${team.score}</b></div><button type="button" data-series-winner="${esc(team.id)}" aria-pressed="${winner?.id===team.id}" ${disabled||winner?.id===team.id?'disabled':''}>${winner?.id===team.id?'✓ ':''}${esc(team.name)} vandt game ${game}</button>${winner?.id===team.id?'<small>Bekræftet vinder</small>':''}</article>`).join('')}</div>
   <div class="series-controls__result"><p role="status">${esc(busy?'Gemmer…':status)}</p>${winner&&!imported?`<button type="button" class="series-controls__undo" data-series-undo ${busy?'disabled':''}>Fortryd registrering af game ${game}</button>`:''}</div>
@@ -87,12 +89,13 @@ export function mountSeriesControls({root,state,getState=()=>state,action,notice
   if(select)select.onchange=event=>{event.stopPropagation();run('series-game',{game:Number(select.value)});};
   const next=root.querySelector('[data-series-next]');if(next)next.onclick=()=>run('series-game',{game:Number(next.dataset.seriesNext)});
   const undo=root.querySelector('[data-series-undo]');if(undo)undo.onclick=()=>run('series-result',{game:view.game,winnerTeamId:null});
+  const swap=root.querySelector('[data-swap-sides]');if(swap)swap.onclick=()=>run('stage',()=>sideSwapPayload(getState()));
  };
  const run=async(type,payload)=>{
   if(busy||!current())return;
   busy=true;error='';render();
   try{
-   const saved=await action(type,payload);
+   const saved=await action(type,typeof payload==='function'?payload():payload);
    if(saved)snapshot=getState();
    else error='Ændringen blev ikke gemt. Se beskeden øverst, og prøv igen.';
   }catch(cause){error=cause?.message||'Ændringen kunne ikke gemmes.';notice(error);}

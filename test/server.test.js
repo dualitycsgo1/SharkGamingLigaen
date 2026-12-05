@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseLeague} from '../lib/leagues.js';
+import {defaults} from '../lib/state.js';
 import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
@@ -10,6 +11,45 @@ const token='test-control-token-not-for-production',bridge='test-bridge-token';
 async function start(dir){const child=spawn(process.execPath,['server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,DRAFT_WORKER_ENABLED:'false',PORT:'0',HOST:'127.0.0.1',DATA_DIR:dir,CONTROL_TOKEN:token,BRIDGE_TOKEN:bridge},stdio:['ignore','pipe','pipe']});const origin=await new Promise((resolve,reject)=>{let text='';const timer=setTimeout(()=>reject(Error('Server timeout')),5000);child.stdout.on('data',d=>{text+=d;const m=text.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exit '+code));});child.stderr.on('data',d=>{clearTimeout(timer);reject(Error(String(d)));});});return{child,origin};}
 async function stop(child){await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});}
 function sseMessages(reader){let pending='';const decoder=new TextDecoder();return async()=>{while(!pending.includes('\n\n')){const {value,done}=await reader.read();if(done)throw Error('SSE ended before the expected update');pending+=decoder.decode(value,{stream:true});}const end=pending.indexOf('\n\n'),event=pending.slice(0,end);pending=pending.slice(end+2);return JSON.parse(event.replace(/^data: /,''));};}
+
+test('Global countdown migrates the live deadline, broadcasts edits and survives TAKE, blackout and restart',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'shark-countdown-'));let running;
+ try{
+  const legacy=defaults(),deadline=Date.now()+120000;
+  delete legacy.countdown;
+  legacy.program.pause.timer={remaining:120,endAt:deadline};
+  legacy.preview.pause.timer={remaining:600,endAt:null};
+  await writeFile(join(dir,'state.json'),JSON.stringify(legacy));
+  running=await start(dir);let {origin}=running;
+  let state=await(await fetch(origin+'/api/state')).json();
+  assert.equal(state.countdown.endAt,deadline);
+  const post=async extra=>{
+   const response=await fetch(origin+'/api/action',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({channel:'pause',revision:state.revision,...extra})});
+   const data=await response.json();assert.equal(response.status,200,JSON.stringify(data));state=data;return data;
+  };
+  for(const action of [{type:'take'},{type:'blackout'},{type:'blackout'},{type:'take',channel:'ingame'}]){
+   await post(action);assert.equal(state.countdown.endAt,deadline);
+  }
+  await post({type:'timer',command:'pause',channel:'studio'});
+  assert.equal(state.countdown.endAt,null);assert.ok(state.countdown.remaining<=120&&state.countdown.remaining>110);
+  const abort=new AbortController(),events=await fetch(origin+'/api/events',{signal:AbortSignal.any([abort.signal,AbortSignal.timeout(5000)])});
+  const reader=events.body.getReader(),message=sseMessages(reader);await message();
+  await post({type:'timer',command:'set',seconds:83,channel:'interview'});
+  assert.deepEqual((await message()).countdown,{duration:83,remaining:83,endAt:null});
+  await reader.cancel();abort.abort();
+  await post({type:'timer',command:'start'});const editedDeadline=state.countdown.endAt;
+  assert.ok(editedDeadline>Date.now()+80000&&editedDeadline<=Date.now()+84000);
+  await post({type:'take'});assert.equal(state.countdown.endAt,editedDeadline);
+  await stop(running.child);running=await start(dir);origin=running.origin;
+  state=await(await fetch(origin+'/api/state')).json();assert.equal(state.countdown.endAt,editedDeadline);
+  await post({type:'timer',command:'reset'});
+  assert.deepEqual(state.countdown,{duration:83,remaining:83,endAt:null});
+ }finally{
+  if(running&&running.child.exitCode===null)await stop(running.child);
+  const absolute=resolve(dir);assert.ok(absolute.startsWith(resolve(tmpdir())+sep)&&absolute.split(sep).at(-1).startsWith('shark-countdown-'));
+  await rm(absolute,{recursive:true,force:true});
+ }
+});
 
 test('Series results reach the HUD immediately, follow team identities, advance draft and survive restart',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'shark-series-'));let running;

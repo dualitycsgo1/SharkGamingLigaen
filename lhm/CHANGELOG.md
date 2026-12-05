@@ -1,5 +1,16 @@
 # LHM HUD ændringer
 
+## 1.3.1 · 5. december 2026
+
+- Ctrl+Alt+F6 viser/skjuler objective-timere, og der er en tilsvarende LHM-indstilling. Tracking fortsætter, mens de er skjult.
+- Ukendte og udløbne objective-timere vises ikke længere som tomme bokse. Kun gyldige fremtidige spawns får en nedtælling, beregnet fra kampuret.
+- Divisionsboksen flyttes øverst til højre ved Dragon-timeren. Begge er 72 px høje; området over minimappet er frigjort til spillets native timere og LHM-aflæsning.
+- Smalle opake bagplader dækker spillets synlige guldramme, ikoner og timerflap omkring topbaren. Målt på video i 1920×1080; topbarens egne bokse forbliver 72 px høje.
+- Scoreboardet er 900×240 px og står helt ved skærmens bund. Det kan være permanent synligt, med 16 px navne/statistik og 28 px championportrætter. Riot-ID-suffix skjules kun i visningen.
+- Controlleren har separat global grafiknedtælling, som kan rettes straks og bevares ved TAKE, grafikskift, skjul/vis og genstart. Tydeligt Blue/Red-skift bevarer holdenes serieresultater.
+
+Verificeret med 191 automatiske tests, browserkontrol af controlleren og 1920×1080-layout, live datakontrol samt ZIP-build. Native import og afprøvning af tastetryk i LHM foretages af produceren. LHM's manglende objective-data opfindes ikke: uden gyldige `nextDragonTime`/`nextBaronTime` skjules timerne efter første spawn.
+
 ## 1.3.0 · 5. december 2026
 
 - Kompakt topbar (1120×72), scoreboard (1100×300), partnerboks (200×78) og divisionslogo (210×60). Smallere sidepaneler dækker fortsat native spillerfelter med samme portræt- og nickstørrelse.

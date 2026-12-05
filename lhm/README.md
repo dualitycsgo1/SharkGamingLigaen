@@ -25,6 +25,7 @@ Standard-HUD'en indeholder globale LHM-genveje:
 | Ctrl+Alt+F3 | Vis/skjul hele HUD'en |
 | Ctrl+Alt+F4 | Vis/skjul spillerpaneler |
 | Ctrl+Alt+F5 | Vis/skjul partnerlogoer |
+| Ctrl+Alt+F6 | Vis/skjul objective-timere |
 
 Kombinationerne kan ændres i LHM's keybind-indstillinger; eksisterende brugerbindings har forrang. Brug venstre Ctrl og venstre Alt. HUD'en skal være startet. LHM kan registrere flere actions på samme kombination, så undgå at genbruge en kombination fra en anden aktiv HUD. Genvejene ændrer den aktive visning, mens indstillingspanelets checkbokse viser de gemte startværdier. Ændrer du en checkbox, anvendes dens nye værdi straks. Genindlæsning starter igen fra panelindstillingerne; ændring af en server-URL nulstiller ikke de aktive genvejsvalg. Flere separat åbnede visninger har hver deres midlertidige valg og kan derfor have forskellige udgangstilstande.
 
@@ -36,6 +37,8 @@ Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvi
 
 Fra 1.3.0 fylder topbaren 1120×72 px (tidligere 1400×106), og scoreboardet 1100×300 px (tidligere 1300×400). Padding, logoer og rækkehøjder er reduceret; kills, guld, spillernavne og statistik beholder tydelig skrift. Sidepanelernes bredde er 132 px med uændret højde, så de stadig dækker spillets native paneler.
 
+Fra **1.3.1** er scoreboardet **900×240 px**, centreret helt ved skærmens bund. Det kan stå fremme via Ctrl+Alt+F1, indtil produceren skjuler det igen. Spillernavne og statistik er 16 px, portrætter 28 px; Riot-ID'ets `#tag` udelades kun visuelt, mens den fulde identitet bevares til matching. Divisionsboksen står øverst til højre, lige ved siden af Dragon-timeren med 10 px mellemrum. Begge bokse er 72 px høje og flugter med topbaren. Timerens plads er fast, så divisionsboksen ikke flytter sig, når timeren skjules.
+
 Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og kills. Under hvert hold vises optagne drake-typer, baron, herald og void grubs. Scoreboardet bruger spejlede holdtabeller med rolleikon, championportræt, level, spillernavn og separate K/D/A/CS-kolonner. Logoet står over minimappet; scoreboardet animeres ind og ud i det centrale bundområde.
 
 Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en **7-sekunders** holdmeddelelse. Det numeriske `dragonCount`, også 0, afgør drake-antallet, når feltet findes; ikonlisten bruges kun til type, når den stemmer med antallet. Tidligere registrerede antal huskes gennem OCR-udsving, manglende frames og forbindelsesfejl, så samme objective ikke annonceres igen ved et fald efterfulgt af en stigning. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen, og de to sides animationer har separate faste DOM-containere. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
@@ -44,13 +47,13 @@ Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver u
 
 ## Objective-timere
 
-To kompakte timerfelter flankerer topbaren. Venstre felt viser det nærmeste kendte objective på Baron-siden (Grubs → Herald → Baron); højre felt viser Dragon eller Elder. En nedtælling under 30 sekunder får en rolig markering. Første spawns er mærket **FIRST SPAWN**.
+To kompakte timerfelter flankerer topbaren. Venstre felt viser det nærmeste kendte objective på Baron-siden (Grubs → Herald → Baron); højre felt viser Dragon eller Elder. Kun gyldige kommende nedtællinger vises: ved spawn eller manglende data forsvinder feltet helt. En nedtælling under 30 sekunder får en rolig markering. Første spawns er mærket **FIRST SPAWN**. **Ctrl+Alt+F6** eller **Skjul objective-timere** i LHM skjuler/viser felterne uden at stoppe deres tracking. Vis igen genskaber kun timere med et fortsat gyldigt fremtidigt tidspunkt.
 
 LHM's `nextBaronTime` og `nextDragonTime` er absolutte tidspunkter i kampuret, ikke resterende sekunder. HUD'en trækker det aktuelle kampur fra, så pause og replayhastighed følges. Udløbne, manglende eller forældede værdier vises som **—**, aldrig som et ubevist LIVE. Ved replayhop sættes uændrede OCR-tidspunkter i karantæne, indtil kilden leverer et nyt tidspunkt. Opdateringer genbruger DOM og billeder.
 
 Første spawns bruger standardreglerne for **Summoner's Rift 2026** i `CLASSIC` / `Map11`: Dragon 5:00, Grubs 8:00, Herald 15:00 og Baron 20:00. Direkte LHM-tidspunkter har forrang. Grubs-/Herald-felter forsvinder, når den planlagte første spawn er passeret; addon leverer ikke deres faktiske respawn- eller live-status. Gamle replays og alternative køer kan have andre spawnregler. LHM oplyser ikke en pålidelig patch-/køidentitet, så denne standardprofil er beregnet til aktuelle turneringskampe. Brug **Slå planlagte førstespawns fra** i LHM-indstillingerne ved ældre replays eller andre køer; direkte LHM-timere forbliver aktive.
 
-Senere Baron-/Dragon-spawns kræver, at LHM kan aflæse spillets synlige objective-timere. Native timerdata kan mangle, selvom andre kampdata fungerer. Der udledes ikke nye respawntidspunkter fra ustabile OCR-tællere eller popup-tidspunktet. Elder følger det faktiske `nextDragon`-felt.
+Senere Baron-/Dragon-spawns kræver, at LHM kan aflæse spillets synlige objective-timere. Native timerdata kan mangle, selvom andre kampdata fungerer. `nextBaronTime` og `nextDragonTime` er absolutte tidspunkter i kampuret; de trækkes fra `gameTime`, så pauser og replayhastighed respekteres. Der udledes ikke nye respawntidspunkter fra ustabile OCR-tællere eller popup-tidspunktet. Elder følger det faktiske `nextDragon`-felt. Slå **Neutral Timers** til i spillet og frihold timerområdet over minimappet til aflæsning; divisionsboksen er derfor placeret øverst til højre fra 1.3.1. Kravet om synlige native paneler er beskrevet i [LHM's guide](https://guide.lhm.gg/docs/lhm-basics/league-of-legends-premium-hud/#using-second-pc-for-data-read).
 
 Regelkilder: [Riot 25.09: Grubs og Herald](https://www.leagueoflegends.com/en-us/news/game-updates/patch-25-09-notes/), [Riot 26.1: Baron og øvrige epic spawns](https://www.leagueoflegends.com/en-gb/news/game-updates/patch-26-1-notes/), [Riot 9.23: Dragon](https://www.leagueoflegends.com/en-us/news/game-updates/patch-9-23-notes/).
 

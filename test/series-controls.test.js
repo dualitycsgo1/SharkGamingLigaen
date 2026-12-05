@@ -6,7 +6,7 @@ const fixture=()=>({setup:{game:1,format:'BO3',formatSource:'sheet',lol:{game:1,
 function mockRoot(){
  let html='';
  return {
-  dataset:{},isConnected:true,winners:[],select:null,next:null,undo:null,
+  dataset:{},isConnected:true,winners:[],select:null,next:null,undo:null,swap:null,
   get innerHTML(){return html;},
   set innerHTML(value){
    html=value;
@@ -14,9 +14,10 @@ function mockRoot(){
    this.select=value.includes('data-series-game')?{value:value.match(/<option value="(\d+)" selected/)?.[1]||'1'}:null;
    const next=value.match(/data-series-next="(\d+)"/);this.next=next?{dataset:{seriesNext:next[1]}}:null;
    this.undo=value.includes('data-series-undo')?{}:null;
+   this.swap=value.includes('data-swap-sides')?{}:null;
   },
   querySelectorAll(selector){assert.equal(selector,'[data-series-winner]');return this.winners;},
-  querySelector(selector){return {'[data-series-game]':this.select,'[data-series-next]':this.next,'[data-series-undo]':this.undo}[selector]||null;}
+  querySelector(selector){return {'[data-series-game]':this.select,'[data-series-next]':this.next,'[data-series-undo]':this.undo,'[data-swap-sides]':this.swap}[selector]||null;}
  };
 }
 

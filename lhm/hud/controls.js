@@ -1,4 +1,4 @@
-export const HUD_TOGGLE_FIELDS=Object.freeze(['scoreboard','draft','hidden','hide_player_panels','hide_partners']);
+export const HUD_TOGGLE_FIELDS=Object.freeze(['scoreboard','draft','hidden','hide_player_panels','hide_partners','hide_objective_timers']);
 const known=field=>typeof field==='string'&&HUD_TOGGLE_FIELDS.includes(field);
 
 export function createHudControls(){

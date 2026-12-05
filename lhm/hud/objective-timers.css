@@ -10,7 +10,5 @@
 .objective-timer.is-soon{border-bottom-color:var(--timer-accent);background:#121d2e}
 .objective-timer.is-soon .objective-timer__copy>strong{color:#f4d395;text-shadow:0 0 12px #f4d39526}
 .objective-timer.is-soon .objective-timer__icon{animation:objective-timer-pulse 2s ease-in-out infinite}
-.objective-timer.is-unknown .objective-timer__icon{opacity:.45;filter:saturate(.3)}
-.objective-timer.is-unknown .objective-timer__copy>strong{color:#8190a8}
 @keyframes objective-timer-pulse{50%{filter:brightness(1.3)}}
 @media(prefers-reduced-motion:reduce){.objective-timer.is-soon .objective-timer__icon{animation:none}}

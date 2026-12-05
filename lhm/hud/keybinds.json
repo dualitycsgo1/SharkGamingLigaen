@@ -3,5 +3,6 @@
  {"bind":"Ctrl+Alt+F2","action":"draft","label":"Vis/skjul draft"},
  {"bind":"Ctrl+Alt+F3","action":"hidden","label":"Skjul/vis hele HUD'en"},
  {"bind":"Ctrl+Alt+F4","action":"hide_player_panels","label":"Skjul/vis spillerpaneler"},
- {"bind":"Ctrl+Alt+F5","action":"hide_partners","label":"Skjul/vis partnerlogoer"}
+ {"bind":"Ctrl+Alt+F5","action":"hide_partners","label":"Skjul/vis partnerlogoer"},
+ {"bind":"Ctrl+Alt+F6","action":"hide_objective_timers","label":"Skjul/vis objective-timere"}
 ]
