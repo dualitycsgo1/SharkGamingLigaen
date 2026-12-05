@@ -15,6 +15,14 @@ Browserbaseret streamafvikler til OBS med fire faste browserkilder, separat prev
 
 Windows: dobbeltklik `Start-Shark.bat`. macOS: kør `./Start-Shark.command` fra Terminal (eller `npm start`). Ingen `npm install` er nødvendig. `Ctrl+C` stopper serveren.
 
+## Lokal statistik, når controlleren kører på VPS
+
+På observer-pc'en køres League, LHM og den lille statistikservice. Dobbeltklik **`Start-statistik.cmd`** på Windows, eller kør **`npm run stats`** fra projektmappen. Node.js 22.9+ er det eneste krav; der kræves ingen installation af npm-pakker, login, `.env` eller forbindelse til VPS'en. Behold vinduet åbent under kampen. Den lokale controller skal ikke startes.
+
+Statistikservicen lytter kun på `http://127.0.0.1:3000` og leverer `GET /api/lol/player-stats` til den allerede importerede HUD. `/health` viser, om servicen kører; uden en aktiv League-klient svarer statistik-endpointet med 503. Hvis porten er optaget, vælg fx `npm run stats -- --port 3001`, og sæt **Lokal statistikserver** i LHM til `http://127.0.0.1:3001`. Brug fortsat VPS-adressen som **Streamserver URL**.
+
+Alle in-game-data forbliver lokale: LHM-addon på port1350 leverer blandt andet spilur, objectives og timerfelter; statistikservicen læser de originale K/D/A/CS fra League på port2999. VPS'en leverer hold-/seriemetadata og afvikler controlleren og de øvrige grafiske browserkilder. Statistikservicen har ingen controller, konti eller private nøgler og accepterer kun direkte loopback-kald samt browserkald fra `http://localhost:1349` og `http://127.0.0.1:1349`.
+
 ## Login og administration
 
 Kontrolpanelet og LHM-spillerparring kræver login. **Producer** kan klargøre og afvikle produktionen, styre bridge og hente HUD'en. **Admin** kan desuden administrere login-brugere og Google Sheets-nøglen under **Forbindelse & OBS**. Der følger ingen standardbrugere eller standardadgangskoder med repositoryet.

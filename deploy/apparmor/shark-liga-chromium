@@ -1,0 +1,14 @@
+# Ubuntu 24.04's per-application user-namespace exception for Chromium's sandbox.
+# Browser binaries AND their parent directories must be root-owned and not
+# writable by the service user. Keep these paths in sync with Playwright's build.
+# This names only these binaries; it is not a full Chromium confinement profile.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile shark-liga-chromium /opt/shark-liga/browsers/chromium-1248/chrome-linux64/chrome flags=(unconfined) {
+  userns,
+}
+
+profile shark-liga-chromium-headless /opt/shark-liga/browsers/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+  userns,
+}

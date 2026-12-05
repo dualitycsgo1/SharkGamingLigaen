@@ -19,7 +19,9 @@ const gold=v=>typeof v==='number'?`${(v/1000).toFixed(1)}k`:'—';
 const asset=(server,path)=>/^\/assets\/[\w/.-]+\.(png|jpg|webp|svg)$/.test(path||'')?server+path:'';
 const logo=(team,server)=>asset(server,team?.logo)?`<img class="team-logo" src="${esc(asset(server,team.logo))}" alt="">`:'';
 const champ=(name,server,kind='icon')=>champions[name]?`<img class="champion" src="${esc(server)}/champions/${champions[name]}/${kind}" alt="">`:'';
-export function renderHud({context,telemetry,server,settings={},stale=false,variant='',events=[],objectiveTimers,now=Date.now()}){
+export function renderHud({context,telemetry,server,settings={},localStale=false,variant='',events=[],objectiveTimers,now=Date.now()}){
+ // Remote metadata freshness must not dim local values or hide respawn timers.
+ const stale=localStale;
  if(settings.hidden||!context)return '';
  const isDraft=variant==='draft'||settings.draft||telemetry?.status==='CHAMP_SELECT';
  const t=telemetry||{};

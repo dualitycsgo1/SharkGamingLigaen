@@ -55,7 +55,7 @@ export function getObjectiveTimers(telemetry,{stale=false,schedules=true}={}){
  return timers;
 }
 
-const contextKey=context=>context?JSON.stringify([context.id,context.game,context.blue?.id,context.red?.id]):null;
+const contextKey=context=>context?JSON.stringify([context.id,context.game]):null;
 
 // OCR retains its last target even when recognition stops. After a seek, a
 // connection gap or a match change, quarantine unchanged targets until a clear

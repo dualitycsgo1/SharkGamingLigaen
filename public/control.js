@@ -1,8 +1,9 @@
 import {mountInterview} from './interview-controls.js';
-import {mountSetup,mountRundown,connectBridge,cueNames} from './production-controls.js';
+import {mountSetup,mountRundown,connectBridge,formatBridgeResult,cueNames} from './production-controls.js';
 import {mountLeagueControls,readLeagueSelection} from './league-controls.js';
 import {mountCountdownControls} from './countdown-controls.js';
 import {mergeControllerState} from './control-state.js';
+import {createBridgeStatus} from './bridge-status.js';
 import {createSessionClient} from './session-client.js';
 import {mountServerSettings} from './server-settings.js';
 const sessionClient=createSessionClient({onUnauthorized:()=>{document.body.hidden=true;}});
@@ -15,6 +16,7 @@ const labels=['Starting soon','Kort pause','Teknisk pause','Tak for i dag','Offl
 const banners=['04-Powered-By-Banner.png','01-Use-Code-Lower-Third.png','02-My-PC-Square.png','03-Fullscreen-CTA.png'];
 const bannerLabels=['Powered by Shark','Use code · Lower third','My PC · Kvadrat','Fullscreen CTA'];
 let state,channel='setup',dirty=false,editRevision=0,connected=false,busy=false,setupEditor=null;
+const bridgeStatus=createBridgeStatus();
 const names={setup:'Setup',pause:'Pause',studio:'Studio',ingame:'In Game',interview:'Interview'};
 const subtitles={setup:'Division, kamp og draft.',pause:'Pausegrafikker og nedtælling.',studio:'Grafik over kamerabilledet.',ingame:'Sponsorrotation.',interview:'Spillerinterview · fuldskærm.'};
 function notice(message=''){$('#notice').textContent=message;}
@@ -26,7 +28,7 @@ function flags(){
  $('#blackout').textContent=state?.blackout[channel]?'Vis output igen':'Skjul output';
  $('#program-status').textContent=state?.blackout[channel]?'SKJULT':'OUTPUT';
 }
-function accept(next){const merged=mergeControllerState(state,next);if(merged===state)return;const changed=!state||state.revision!==merged.revision;state=merged;countdown.update(state);if(!dirty&&changed)renderEditor();renderCaptions();flags();}
+function accept(next){const merged=mergeControllerState(state,next);if(merged===state)return;const changed=!state||state.revision!==merged.revision;state=merged;countdown.update(state);bridgeStatus.update(state);if(!dirty&&changed)renderEditor();renderCaptions();flags();}
 async function action(type,extra={},reportError=e=>notice(e.message)){if(busy)return;const revision=state.revision;busy=true;flags();try{const next=await post('/api/action',{type,channel,revision,...extra});if(type==='timer'&&dirty&&editRevision===revision)editRevision=next.revision;accept(next);notice();return true;}catch(e){reportError(e);return false;}finally{busy=false;flags();}}
 const countdown=mountCountdownControls({root:$('#global-countdown'),onCommand:async payload=>{
  let failure;const ok=await action('timer',{...payload,channel:channel==='setup'?'pause':channel},error=>{failure=error;});
@@ -37,7 +39,7 @@ const input=(name,label,value,type='text',attrs='')=>`<label>${label}<input name
 const check=(name,label,value)=>`<label><input type="checkbox" name="${name}" ${value?'checked':''}>${label}</label>`;
 function renderEditor(){
  if(!state)return;setupEditor=null;delete $('#editor').dataset.setupOwner;delete $('#editor').dataset.interviewOwner;editRevision=state.revision;
- if(channel==='setup'){setupEditor=mountSetup({root:$('#editor'),state,getState:()=>state,post,action,onDirty:()=>{dirty=true;flags();},onDone:next=>{dirty=false;accept(next);select('pause');notice('Kampen er klar i LHM-HUD’en. Forbinder Draft Bridge…');connectBridge(post).then(r=>notice(r.ok?(r.worker?'Setup gemt. Serveren åbner draften automatisk.':'Setup gemt. Bridge tilkoblet; åbn draften i Chrome.'):r.error)).catch(e=>notice(e.message));}});return;}
+ if(channel==='setup'){setupEditor=mountSetup({root:$('#editor'),state,getState:()=>state,post,action,onDirty:()=>{dirty=true;flags();},onDone:next=>{dirty=false;accept(next);select('pause');notice(formatBridgeResult({pending:true},{setupSaved:true}));connectBridge(post).then(result=>notice(formatBridgeResult(result,{setupSaved:true}))).catch(error=>notice(formatBridgeResult({error:error.message},{setupSaved:true})));}});return;}
  const s=state.preview[channel];
  if(channel==='interview'){mountInterview({root:$('#editor'),state,post,stage:async scene=>{const ok=await action('stage',{scene});if(ok){dirty=false;renderEditor();flags();}return ok;},onDirty:()=>{dirty=true;flags();},discard:()=>{dirty=false;renderEditor();flags();},notice});return;}
  if(state.setup&&channel!=='ingame'){mountRundown({root:$('#editor'),state,getState:()=>state,channel,stage:async scene=>{const ok=await action('stage',{scene});if(ok){dirty=false;renderEditor();flags();}return ok;},onDirty:()=>{dirty=true;flags();},action,post,notice});tick();return;}
@@ -79,7 +81,7 @@ addEventListener('focus',()=>void checkSession());document.addEventListener('vis
 $('#all-links').innerHTML=['pause','studio','ingame','interview'].map(c=>`<a href="/output/${c}" target="_blank">${location.origin}/output/${c}</a>`).join('');
 $('#copy-source').onclick=async()=>{try{await navigator.clipboard.writeText($('#source-link').href);notice('OBS-URL kopieret.');}catch{notice('Kopiér URL’en fra linket. Browseren tillader ikke clipboard her.');}};
 const events=new EventSource('/api/events');events.addEventListener('auth-expired',()=>{events.close();sessionClient.expire();});events.onopen=()=>{connected=true;$('#connection').textContent='● Server forbundet';$('#connection').classList.remove('offline');flags();};events.onerror=()=>{connected=false;$('#connection').textContent='Forbindelse afbrudt';$('#connection').classList.add('offline');flags();void checkSession();};events.onmessage=e=>accept(JSON.parse(e.data));
-function tick(){countdown.tick();const now=Date.now();$('#clock').textContent=new Date(now).toLocaleTimeString('da-DK');if(!state)return;if($('#bridge-status')){const b=state.bridge;$('#bridge-status').textContent=now-b.receivedAt<10000?`BRIDGE · ${b.room} / G${b.game}`:(state.worker?.enabled?({'starting':'SERVER · STARTER','opening':'SERVER · ÅBNER DRAFT','waiting':'SERVER · AFVENTER DRAFT-DATA','retrying':'SERVER · GENFORBINDER','stopped':'SERVER · STOPPET','blocked':'SERVER · AFVIST AF DRAFTER · BRUG CHROME-BRIDGE','idle':'SERVER · KLAR'}[state.worker.status]||'SERVER · AFVENTER DATA'):'BRIDGE · INGEN NYE DATA');}}
+function tick(){countdown.tick();const now=Date.now();$('#clock').textContent=new Date(now).toLocaleTimeString('da-DK');if(state&&$('#bridge-status'))$('#bridge-status').textContent=bridgeStatus.text(state);}
 select('setup');setInterval(tick,500);
 
 }

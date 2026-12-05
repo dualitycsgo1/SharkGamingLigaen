@@ -14,6 +14,8 @@
 
 **Efter opdatering af en eksisterende HUD:** Luk hele LHM, og start programmet igen. LHM 7.1.1 kan beholde de gamle HUD-filer i sin RAM-cache, selvom listen viser det nye versionsnummer. Stop/start af overlayet alene rydder ikke denne cache. Dette er verificeret ved opdateringen fra 1.0.0 til 1.1.0.
 
+Fra **1.3.2** er lokal spiltelemetri og VPS-metadata uafhængige: et udfald på VPS’en dæmper ikke friske spildata eller skjuler lokale respawntal. Seriescore og blue/red-byt nulstiller heller ikke kendte objective-timere. Nyt game, ny kampopsætning og hop i replayet behandles fortsat som nye tidslinjer.
+
 ## Tastaturgenveje
 
 Standard-HUD'en indeholder globale LHM-genveje:
@@ -71,13 +73,15 @@ Datakilder: [Lexogrines offentlige spillertyper](https://github.com/lexogrine/le
 
 LHM Socket.IO: samme host, standardport **1349**. LoL-addon: samme host, **1350**. Query-parametrene `port` og `addonPort` kan ændre disse. `server` kan sætte streamserverens URL uden HUD-panelet.
 
-**Scoreboard-statistik fra version 1.2.1:** Kør den opdaterede Node-server på spil-/observer-pc'en. HUD'en læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund. Feltet **Lokal statistikserver** eller query-parameteren `statsServer` kan ændre den lokale servers adresse/port. Hvis metadata kommer fra en VPS, skal statistikserveren stadig køre lokalt ved spillet.
+**Lokal scoreboard-statistik:** Start **`Start-statistik.cmd`** på spil-/observer-pc'en, eller kør `npm run stats` fra projektroden. Det starter kun den lille statistikservice; controlleren og de øvrige grafiske browserkilder bliver på VPS'en. Servicen kræver Node.js 22.9+, ingen npm-pakker, `.env`, login eller VPS-forbindelse. Behold terminalvinduet åbent under kampen.
+
+Den eksisterende HUD læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund, så en ny HUD-import er ikke nødvendig. `/health` viser, om statistikservicen kører. Ved en optaget port kan den startes med `npm run stats -- --port 3001`; sæt derefter **Lokal statistikserver** til `http://127.0.0.1:3001`. Query-parameteren `statsServer` kan også vælge porten. **Streamserver URL** skal fortsat pege på VPS'en. LHM-addon, alle in-game-tal og objektivtimere forbliver lokale.
 
 Adapteren læser kun den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`, som bruger Riots lokale selvsignerede certifikat. Den accepterer ingen eksterne upstream-adresser og leverer kun spilleridentitet, hold, champion, kampur og scores. Endpointet tillader kun loopback-klienter og de tilladte HUD-origins. Data skal være friske og passe til kampuret; spillere matches entydigt på identitet, hold og champion. Manglende, forældede eller tvetydige data vises som **—**, ikke 0. En fejl her blokerer ikke LHM's øvrige grafik eller telemetri.
 
-Fra 1.2.2 afvises også requests med proxy-headers (`Forwarded`, `X-Forwarded-For`, `X-Real-IP`). Hvis observer-pc'en har en offentlig reverse proxy, skal den blokere `/api/lol/player-stats` eksplicit; en transparent lokal proxy uden headers kan ikke skelnes fra lokale kald. HUD'en skal kontakte statistikserveren direkte på loopback-adressen.
+Statistikservicen binder kun `127.0.0.1` og afviser fremmed Host, ukendte browser-origins samt alle `X-Forwarded-*`, `Forwarded` og `X-Real-IP`-headers. Kun `http://localhost:1349` og `http://127.0.0.1:1349` tillades som browser-origins, også ved preflight/PNA. Hvis observer-pc'en har en offentlig reverse proxy, skal den blokere `/api/lol/player-stats` eksplicit; en transparent lokal proxy uden headers kan ikke skelnes fra lokale kald. HUD'en skal kontakte statistikservicen direkte på loopback-adressen. Den har ingen indstilling til eksternt bind eller ændret upstream.
 
-Streamserveren tillader som standard læsning fra `http://localhost:1349` og `http://127.0.0.1:1349`. Ved en anden LHM-host sættes `LOL_HUD_ORIGINS` til en kommasepareret liste over præcise origins. Produktionsnøgler skal aldrig sættes i HUD-URL'en. En VPS leverer kun metadata; LHM og spilforbindelsen forbliver lokale hos produceren.
+Streamserveren på VPS tillader som standard metadata-læsning fra `http://localhost:1349` og `http://127.0.0.1:1349`. Ved en anden LHM-host kan `LOL_HUD_ORIGINS` ændre VPS'ens liste; det ændrer ikke den lokale statistikservices faste origins. Produktionsnøgler skal aldrig sættes i HUD-URL'en. VPS'en leverer kun metadata til in-game-HUD'en; LHM og spilforbindelsen forbliver lokale hos produceren.
 
 ## Datadækning og verificering
 
@@ -85,13 +89,14 @@ Hold-kills, tårne, drakes, barons, heralds, spilur, champion og level følger f
 
 HUD'en understøtter et numerisk `statistics.blue.gold` / `statistics.red.gold`. Felterne og deres visning er verificeret med LoL-observeren i LHM 7.1.1. Hvis et felt mangler, vises `—`; der estimeres ikke guld. Grubs vises kun, når addon leverer det understøttede felt. Dette er ikke dokumenteret feature-paritet med Sapphire/Premium.
 
-Ved afbrudt addon-forbindelse bevares sidste komplette frame, og en diskret ravfarvet prik markerer forældede data. En manglende metadataforbindelse markeres også. ZIP-struktur, build, automatiske tests, native import og synlig HUD over LoL-observeren er verificeret med LHM 7.1.1.
+Ved afbrudt addon-forbindelse bevares sidste komplette frame, og en diskret ravfarvet prik markerer forældede data. Ved mistet VPS-forbindelse bevares den senest modtagne holdopsætning, mens lokale spildata fortsætter. ZIP-struktur, build, automatiske tests, native import og synlig HUD over LoL-observeren er verificeret med LHM 7.1.1.
 
 ## Byg ZIP
 
 ```sh
 npm ci --prefix lhm
 npm run pack --prefix lhm
+node scripts/build-stats-helper.mjs
 npm test
 ```
 

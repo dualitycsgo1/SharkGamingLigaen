@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
+    "stats": "node scripts/stats-server.mjs",
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "test": "node --test",
     "check": "node --check server.js && node --check public/control.js && node --check public/output.js && node --check lib/leagues.js && node --check public/league-controls.js && node --check public/league-output.js && node --check lib/interview.js && node --check public/interview-controls.js && node --check lib/tiebreak.js && node --check lib/broadcast.js && node --check public/production-controls.js && node --check public/broadcast-output.js && node --check worker/run.mjs && node --check public/motion.js && node --check public/atmosphere.js && node --check lib/champion-images.js && node --check extension/background.js && node --check extension/control-link.js",

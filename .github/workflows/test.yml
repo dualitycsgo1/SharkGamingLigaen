@@ -1,5 +1,5 @@
 name: Validate
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,63 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run pack --prefix lhm
+      - run: node scripts/build-stats-helper.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: SharkGamingLigaen-LoL-HUD
-          path: releases/SharkGamingLigaen-LoL-HUD.zip
+          path: |
+            releases/SharkGamingLigaen-LoL-HUD.zip
+            releases/SharkGamingLigaen-Statistik.zip
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: hud-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SharkGamingLigaen-LoL-HUD
+          path: releases
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const {createHash} = require('node:crypto');
+            const {owner, repo} = context.repo;
+            const {data: main} = await github.rest.repos.getBranch({owner, repo, branch: 'main'});
+            if (main.commit.sha !== context.sha) {
+              core.info('A newer commit is on main; leaving its release to that run.');
+              return;
+            }
+            const {data: release} = await github.rest.repos.getReleaseByTag({owner, repo, tag: 'HUD'});
+            for (const name of ['SharkGamingLigaen-LoL-HUD.zip', 'SharkGamingLigaen-Statistik.zip']) {
+              const data = fs.readFileSync(`releases/${name}`);
+              const digest = 'sha256:' + createHash('sha256').update(data).digest('hex');
+              const existing = release.assets.find(asset => asset.name === name);
+              if (existing?.digest === digest) continue;
+              if (existing) await github.rest.repos.deleteReleaseAsset({owner, repo, asset_id: existing.id});
+              await github.rest.repos.uploadReleaseAsset({
+                owner, repo, release_id: release.id, name, data,
+                headers: {'content-type': 'application/zip', 'content-length': data.length}
+              });
+            }
+            const {version} = JSON.parse(fs.readFileSync('lhm/hud/hud.json', 'utf8'));
+            // HUD is the rolling caster release: its source archive must match
+            // the source commit used to build the published assets.
+            await github.rest.git.updateRef({owner, repo, ref: 'tags/HUD', sha: context.sha, force: true});
+            await github.rest.repos.updateRelease({
+              owner, repo, release_id: release.id, name: `Shark Gaming-Ligaen HUD ${version}`,
+              body: [
+                '**HUD:** Importér `SharkGamingLigaen-LoL-HUD.zip` i LHM. Genstart hele LHM efter opdatering.',
+                '**Lokal statistik:** Pak `SharkGamingLigaen-Statistik.zip` ud på spil-/observer-pc’en, og start `Start-statistik.cmd`. Kræver Node.js 22.9 eller nyere. Vinduet skal køre under udsendelsen.',
+                'Sæt HUD’ens **Streamserver URL** til jeres VPS. **Lokal statistikserver** bliver `http://127.0.0.1:3000`.',
+                'Spilur, champions, objectives og timere kommer fra lokal LHM. KDA/CS kommer fra den separate lokale statistikproces. Controller, hold og seriescore ligger på VPS’en. Statistikprocessen kræver hverken login, Sheets-nøgle eller en lokal controller.',
+                `Kildekode: https://github.com/${owner}/${repo}/commit/${context.sha}`
+              ].join('\n\n')
+            });

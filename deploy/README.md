@@ -161,16 +161,56 @@ Kør healthcheck, inklusive de private endpoints' `401`-kontrol. En version fra 
 
 ## LHM og lokal statistik
 
-I LHM sættes **Streamserver URL** til VPS-adressen. **Lokal statistikserver** skal fortsat være `http://127.0.0.1:3000` på observer-pc'en eller en anden lokal port, hvor Node-serveren kører. VPS'en kan levere metadata, aliases og billeder, men kan ikke læse League-klienten på observer-pc'en.
+I LHM sættes **Streamserver URL** til VPS-adressen. På observer-pc'en startes **`Start-statistik.cmd`** eller `npm run stats`; den starter kun statistikservicen, ingen controller. Node.js 22.9+ er det eneste krav, og servicen bruger hverken `.env`, login eller VPS-forbindelse. **Lokal statistikserver** forbliver `http://127.0.0.1:3000`, så den eksisterende HUD virker uden ny import. En anden port vælges fx med `npm run stats -- --port 3001` og samme adresseændring i HUD-indstillingerne.
 
-K/D/A/CS kommer fra den lokale server, der læser `https://127.0.0.1:2999/liveclientdata/allgamedata`. `/api/lol/player-stats` afviser eksterne forbindelser og forwarding-headers. Flyt ikke denne URL til VPS'en, og eksponér ikke League-porten. Hvis den lokale Node-server stoppes, forsvinder denne supplerende statistik, indtil den startes lokalt igen; HUD'en må ikke opfinde erstatningstal. LHM's addon på 1349/1350 forbliver lokalt.
+K/D/A/CS kommer fra den lille lokale service, der læser den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`. Den binder kun `127.0.0.1`; `/api/lol/player-stats` afviser fremmede Host-værdier, ukendte origins og forwarding-headers. Kun de to lokale LHM-origins er tilladt. `/health` viser servicestatus uden kampdata; stats svarer 503, hvis League-data mangler. Behold vinduet åbent under kampen. Flyt ikke statistik-URL'en til VPS'en, og eksponér ikke League-porten.
 
-`LOL_HUD_ORIGINS` skal indeholde LHM-browserens præcise origin, normalt de to localhost-adresser ovenfor. Chrome-fallback-bridgen kræver også, at VPS-adressen får tilladelse i udvidelsens popup.
+Alle in-game-data og timerfelter forbliver lokale via LHM-addon på 1349/1350 og Riot på2999. VPS'en leverer hold-/seriemetadata og afvikler controlleren og de øvrige grafiske browserkilder; den kan ikke læse observer-pc'ens League-klient. Hvis statistikservicen stoppes, vises K/D/A/CS som **—**, indtil den kører igen.
+
+På VPS'en skal `LOL_HUD_ORIGINS` indeholde LHM-browserens præcise origin, normalt de to localhost-adresser ovenfor. Variablen ændrer ikke statistikservicens faste lokale origins. Chrome-fallback-bridgen kræver også, at VPS-adressen får tilladelse i udvidelsens popup.
 
 ## Valgfri draft-worker
 
-Basisdeployet bruger `DRAFT_WORKER_ENABLED=false`; serveren og Chrome-fallback fungerer uden Playwright. Automatisk adgang til Drafter fra en VPS er ikke garanteret: projektets tidligere test blev afvist med HTTP 418.
+Serveren og Chrome-fallback fungerer uden Playwright. En gemt **Server-worker**-indstilling har forrang for `DRAFT_WORKER_ENABLED` i miljøfilen. Aktiveringen styres under **Forbindelse & OBS → Live draft-bridge**. Automatisk adgang til Drafter fra en VPS er ikke garanteret.
 
-Aktivering kræver `npm ci --prefix worker --ignore-scripts`, browserinstallation med samme Playwright-version, Chromium-systempakker og fungerende Linux user namespaces. Brug et fast `PLAYWRIGHT_BROWSERS_PATH`, fx `/opt/shark-liga/browsers`, både ved installation og i miljøfilen; browserne kan installeres som root og gøres læsbare/eksekverbare for servicebrugeren. Standardstien følger ellers checkoutets `.data/browsers`, ikke `DATA_DIR`. Kør `node worker/node_modules/playwright/cli.js install --with-deps chromium` med den valgte browsersti sat i miljøet; se [Playwrights installationsguide](https://playwright.dev/docs/browsers#install-system-dependencies).
+Aktivering kræver `npm ci --prefix worker --ignore-scripts`, browserinstallation med samme Playwright-version, Chromium-systempakker og fungerende Linux user namespaces. Brug `PLAYWRIGHT_BROWSERS_PATH=/opt/shark-liga/browsers` både ved installation og i `/etc/shark-liga.env`. Browserne og alle overliggende mapper skal være root-ejede og uden skriveret for servicebrugeren. Standardstien følger ellers checkoutets `.data/browsers`, ikke `DATA_DIR`. Kør som root fra checkoutet:
+
+```sh
+npm ci --prefix worker --ignore-scripts
+install -d -o root -g root -m 0755 /opt/shark-liga/browsers
+PLAYWRIGHT_BROWSERS_PATH=/opt/shark-liga/browsers /usr/local/bin/node worker/node_modules/playwright/cli.js install --with-deps chromium
+```
+
+Playwright-versionen bestemmer browserbuildet; browserinstallationen skal derfor kontrolleres igen efter en afhængighedsopdatering. Se [Playwrights installationsguide](https://playwright.dev/docs/browsers#install-system-dependencies).
+
+### Ubuntu 24.04 og AppArmor
+
+Ubuntu begrænser unprivilegerede user namespaces via AppArmor. Uden en passende profil kan Chromium afslutte med `No usable sandbox`, `sys_admin`-afvisning eller `trap int3`, selv om user namespaces er aktiveret i kernens øvrige indstillinger. Projektets [AppArmor-profil](apparmor/shark-liga-chromium) følger [Ubuntus dokumenterede løsning](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions) med `userns,` for to konkrete browserfiler. Den ændrer ikke den globale begrænsning.
+
+Profilen er bundet til Playwrights Chromium-build **1248**, anvendt med **Playwright 1.64.1**:
+
+- `/opt/shark-liga/browsers/chromium-1248/chrome-linux64/chrome`
+- `/opt/shark-liga/browsers/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell`
+
+Kontrollér de præcise filer, installer profilen og indlæs den som root:
+
+```sh
+set -eu
+test -x /opt/shark-liga/browsers/chromium-1248/chrome-linux64/chrome
+test -x /opt/shark-liga/browsers/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+namei -l /opt/shark-liga/browsers/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+install -o root -g root -m 0644 deploy/apparmor/shark-liga-chromium /etc/apparmor.d/shark-liga-chromium
+apparmor_parser -r /etc/apparmor.d/shark-liga-chromium
+aa-status | grep shark-liga-chromium
+sysctl kernel.apparmor_restrict_unprivileged_userns
+```
+
+Ved et andet browserbuild skal begge eksakte stier i profilen opdateres, før den indlæses. Brug ikke en bred wildcard-profil eller en browsersti under servicebrugerens skrivbare datamappe: en bruger, der kan erstatte den tilladte binærfil, kan også overtage dens undtagelse. Se [Chromiums forklaring af profilernes sti-afgrænsning](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md).
+
+`flags=(unconfined)` giver de navngivne programmer en AppArmor-identitet med tilladelse til user namespaces; det er ikke en fuld AppArmor-isolationsprofil. Chromium kører fortsat med `chromiumSandbox:true`, og systemd beholder `NoNewPrivileges=yes`, `ProtectSystem=strict` og servicebrugeren uden rootrettigheder. Tilføj ikke `--no-sandbox`, og sæt ikke `kernel.apparmor_restrict_unprivileged_userns=0`.
+
+Efter ændret browsersti kræves en aftalt servicegenstart; det afslutter aktive login-sessioner. Kontroller både browserlaunch og den faktiske draft-status. Hvis Drafter svarer **401/403/418/429**, stopper workeren forsøg mod det pågældende room/game og viser **AFVIST AF DRAFTER**. Genaktiver eller genstart ikke blot for at gentage afviste requests; brug Chrome-fallback eller få serveradgangen afklaret.
+
+**VPS-kontrol 5. december 2026:** Chromium startede under den specifikke AppArmor-profil med servicebrugeren, `NoNewPrivileges=true`, ingen `--no-sandbox` og rendererens seccomp-filter i mode 2. Den globale AppArmor-userns-begrænsning forblev `1`. Workeren nåede derefter Drafter og blev afvist med en af de ovennævnte statuskoder; den leverede ikke draft-data. Sandbox-kontrollen blev gentaget på `about:blank` uden flere requests til det afviste target.
 
 Behold Chromium-sandboxen. Tilføj ikke `RestrictNamespaces=true` eller syscallfiltre, der blokerer dens namespaces. Verificér browseren og Drafter-adgang særskilt, før workeren bruges til produktion. Hvis browserlaunch fejler, skal serveren fortsat kunne drives med Chrome-fallback; deaktiver workeren igen og genstart servicen.

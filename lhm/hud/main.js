@@ -7,6 +7,7 @@ import {createObjectiveQueue} from './objective-queue.js';
 import {withLivePlayerStats} from './player-stats.js';
 import {createHudControls} from './controls.js';
 import {createObjectiveTimerTracker} from './objective-timers.js';
+import {hudFreshness} from './freshness.js';
 const query=new URLSearchParams(location.search),root=document.querySelector('#hud');
 const updateHud=createHudView(root);
 const objectiveTracker=createObjectiveTracker();
@@ -91,6 +92,6 @@ async function tick(){
  }
  finally{if(!stopped){render();poll=setTimeout(tick,250);}}
 }
-function render(){syncObjectiveState();const now=Date.now(),stale=now-receivedAt>5000||now-metadataAt>15000;const events=objectiveQueue.getActive();const live=withLivePlayerStats(telemetry,playerStats,{now,receivedAt:playerStatsAt});const objectiveTimers=objectiveTimerTracker.update({context,telemetry,now,stale:now-receivedAt>5000,schedules:settings.disable_first_spawn_timers!==true});const html=renderHud({context,telemetry:live,server,settings,stale,objectiveTimers,variant:query.get('variant')||'',events,now});if(html!==lastHTML){updateHud(html);lastHTML=html;}root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
+function render(){syncObjectiveState();const now=Date.now(),freshness=hudFreshness({now,telemetryAt:receivedAt,metadataAt});const events=objectiveQueue.getActive();const live=withLivePlayerStats(telemetry,playerStats,{now,receivedAt:playerStatsAt});const objectiveTimers=objectiveTimerTracker.update({context,telemetry,now,stale:freshness.localStale,schedules:settings.disable_first_spawn_timers!==true});const html=renderHud({context,telemetry:live,server,settings,...freshness,objectiveTimers,variant:query.get('variant')||'',events,now});if(html!==lastHTML){updateHud(html);lastHTML=html;}root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
 addEventListener('resize',render);addEventListener('pagehide',()=>{stopped=true;clearTimeout(poll);clearTimeout(statsPoll);resetObjectives();metadataEvents?.close();socket.close();});
 connectMetadata(query.get('server')||'http://127.0.0.1:3000');tick();tickPlayerStats();

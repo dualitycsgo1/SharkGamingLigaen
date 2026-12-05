@@ -3,10 +3,15 @@ import {mountSideControls} from './side-controls.js';
 import {secureRandomUUID} from './browser-crypto.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cueNames={match:'Næste kamp',standings:'Stillingen',today:'Øvrige kampe i dag',projection:'På spil',lineup1:'Holdkort · hjemme',lineup2:'Holdkort · ude',draft:'Live draft',clear:'Rent kamerabillede'};
+export function formatBridgeResult(result,{setupSaved=false}={}){
+ const workerMessages={starting:'Serveren starter; afventer draft-data.',opening:'Serveren åbner draften; afventer draft-data.',waiting:'Serveren afventer draft-data.',retrying:'Serveren forsøger at genoprette forbindelsen; ingen bekræftede live-data.',stopped:'Server-workeren er stoppet. Kontrollér serverforbindelsen.',blocked:'Drafter afviser server-browseren. Live draft er ikke forbundet. Vælg “Brug Chrome-bridge” i Studio, eller få serveradgangen afklaret.',idle:'Server-workeren afventer et draft-room.',connected:'Serveren modtager draft-data.'};
+ const message=result?.worker?(workerMessages[result.status]||'Serveren afventer draft-data.'):result?.pending?'Kontrollerer forbindelsen…':result?.ok?'Chrome-bridge tilkoblet. Åbn draft-linket i samme browser.':result?.error||'Forbindelsen kunne ikke etableres. Live draft afventer.';
+ return `${setupSaved?'Setup gemt. Kampen er klar i LHM-HUD’en. ':''}Draft: ${message}`;
+}
 export async function connectBridge(post,forceExtension=false){
- const {key,workerEnabled,workerStatus}=await post('/api/bridge-key');if(workerEnabled&&!forceExtension)return workerStatus==='blocked'?{ok:false,error:'Drafter afviser server-browseren. Brug Chrome-bridgen som fallback, eller få serveradgang afklaret med Drafter.'}:{ok:true,worker:true};
+ const {key,workerEnabled,workerStatus}=await post('/api/bridge-key');if(workerEnabled&&!forceExtension)return {ok:workerStatus==='connected',worker:true,status:workerStatus||'waiting'};
  const nonce=secureRandomUUID();
- const wait=new Promise(resolve=>{const handler=e=>{if(e.source===window&&e.origin===location.origin&&e.data?.type==='shark:configured'&&e.data.nonce===nonce){clearTimeout(timer);removeEventListener('message',handler);resolve(e.data);}};const timer=setTimeout(()=>{removeEventListener('message',handler);resolve({ok:false,error:'Udvidelsen er ikke tilkoblet denne side. Åbn panelet i Chrome med Draft Bridge installeret. Ved VPS: giv serveradressen adgang i udvidelsens popup.'});},1800);addEventListener('message',handler);});
+ const wait=new Promise(resolve=>{const handler=e=>{if(e.source===window&&e.origin===location.origin&&e.data?.type==='shark:configured'&&e.data.nonce===nonce){clearTimeout(timer);removeEventListener('message',handler);resolve(e.data);}};const timer=setTimeout(()=>{removeEventListener('message',handler);resolve({ok:false,error:'Udvidelsen er ikke tilkoblet denne side. Åbn panelet i Chrome med Draft Bridge installeret. Ved VPS: giv serveradressen adgang i udvidelsens popup.'});},8000);addEventListener('message',handler);});
  window.postMessage({type:'shark:configure',nonce,key},location.origin);return wait;
 }
 export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty,action}){
@@ -100,5 +105,6 @@ export function mountRundown({root,state,getState=()=>state,channel,stage,onDirt
  root.querySelectorAll('[data-production-cue]').forEach(b=>b.onclick=()=>{const current=getState().preview[channel];return stage({...current,...(channel==='pause'?{cue:b.dataset.productionCue,rotation:{...current.rotation,enabled:false}}:{graphic:b.dataset.productionCue})});});
  root.querySelector('#rotation-form')?.addEventListener('input',()=>onDirty());
  root.querySelector('#rotation-form')?.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),current=getState().preview[channel];stage({...current,cue:'match',rotation:{...current.rotation,enabled:f.has('enabled'),interval:Number(f.get('interval'))}});});
- root.querySelector('#connect-bridge')?.addEventListener('click',async()=>{try{const result=await connectBridge(post,true);notice(result.ok?(result.worker?'Server-bridge er aktiveret. Draften åbnes automatisk.':'Bridge tilkoblet. Åbn draft-linket i samme browser.'):result.error);}catch(e){notice(e.message);}});
+ const bridgeButton=root.querySelector('#connect-bridge');
+ bridgeButton?.addEventListener('click',async()=>{if(bridgeButton.disabled)return;bridgeButton.disabled=true;notice(formatBridgeResult({pending:true},{setupSaved:true}));try{notice(formatBridgeResult(await connectBridge(post,true),{setupSaved:true}));}catch(e){notice(formatBridgeResult({error:e.message},{setupSaved:true}));}finally{bridgeButton.disabled=false;}});
 }
