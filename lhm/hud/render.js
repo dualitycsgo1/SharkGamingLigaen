@@ -5,6 +5,8 @@ import {objectiveIcon,renderObjectives,renderObjectiveEvents,renderObjectiveFlas
 import {renderScoreboard} from './scoreboard.js';
 import {renderPlayerPanels} from './player-panels.js';
 import {renderPartners} from './partners.js';
+import {getObjectiveTimers} from './objective-timers.js';
+import {renderObjectiveTimers} from './objective-timer-view.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=v=>typeof v==='number'&&Number.isFinite(v)?Math.floor(v):'—';
 const seriesWins=format=>{
@@ -17,7 +19,7 @@ const gold=v=>typeof v==='number'?`${(v/1000).toFixed(1)}k`:'—';
 const asset=(server,path)=>/^\/assets\/[\w/.-]+\.(png|jpg|webp|svg)$/.test(path||'')?server+path:'';
 const logo=(team,server)=>asset(server,team?.logo)?`<img class="team-logo" src="${esc(asset(server,team.logo))}" alt="">`:'';
 const champ=(name,server,kind='icon')=>champions[name]?`<img class="champion" src="${esc(server)}/champions/${champions[name]}/${kind}" alt="">`:'';
-export function renderHud({context,telemetry,server,settings={},stale=false,variant='',events=[],now=Date.now()}){
+export function renderHud({context,telemetry,server,settings={},stale=false,variant='',events=[],objectiveTimers,now=Date.now()}){
  if(settings.hidden||!context)return '';
  const isDraft=variant==='draft'||settings.draft||telemetry?.status==='CHAMP_SELECT';
  const t=telemetry||{};
@@ -35,5 +37,5 @@ export function renderHud({context,telemetry,server,settings={},stale=false,vari
   // Match each API player by identity; champion selections also come directly from LHM.
   return `<div class="draft-background"></div>${header}<section class="draft-board">${picks('blue')}${picks('red')}</section><footer class="draft-footer">${esc(context.league)}<span>${esc(draft?.timer?.phase||'')}</span></footer>`;
  }
- return `${header}${!settings.hide_partners?renderPartners({now}):''}${!settings.hide_player_panels&&t.status==='IN_PROGRESS'?renderPlayerPanels({context,telemetry:t,server,stale}):''}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div>${renderObjectiveEvents(events,context)}<div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
+ return `${header}${renderObjectiveTimers(objectiveTimers??getObjectiveTimers(t,{stale,schedules:settings.disable_first_spawn_timers!==true}))}${!settings.hide_partners?renderPartners({now}):''}${!settings.hide_player_panels&&t.status==='IN_PROGRESS'?renderPlayerPanels({context,telemetry:t,server,stale}):''}<div class="objective-bars" data-key="objective-bars">${renderObjectives(t.statistics,'blue',events.find(e=>e.side==='blue'))}${renderObjectives(t.statistics,'red',events.find(e=>e.side==='red'))}</div>${renderObjectiveEvents(events,context)}<div class="league-bug" data-key="league-bug"><img src="assets/shark.png" alt=""><span>${esc(context.league)}</span></div>${settings.scoreboard||variant==='scoreboard'?renderScoreboard({context,telemetry:t,server}):''}`;
 }

@@ -34,11 +34,25 @@ Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvi
 
 ## Grafik og objective-hændelser
 
+Fra 1.3.0 fylder topbaren 1120×72 px (tidligere 1400×106), og scoreboardet 1100×300 px (tidligere 1300×400). Padding, logoer og rækkehøjder er reduceret; kills, guld, spillernavne og statistik beholder tydelig skrift. Sidepanelernes bredde er 132 px med uændret højde, så de stadig dækker spillets native paneler.
+
 Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og kills. Under hvert hold vises optagne drake-typer, baron, herald og void grubs. Scoreboardet bruger spejlede holdtabeller med rolleikon, championportræt, level, spillernavn og separate K/D/A/CS-kolonner. Logoet står over minimappet; scoreboardet animeres ind og ud i det centrale bundområde.
 
 Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en **7-sekunders** holdmeddelelse. Det numeriske `dragonCount`, også 0, afgør drake-antallet, når feltet findes; ikonlisten bruges kun til type, når den stemmer med antallet. Tidligere registrerede antal huskes gennem OCR-udsving, manglende frames og forbindelsesfejl, så samme objective ikke annonceres igen ved et fald efterfulgt af en stigning. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen, og de to sides animationer har separate faste DOM-containere. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
 
 Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver under udsendelsen. Riot/CommunityDragon-kilderne står i `assets/objectives/NOTICE.md`.
+
+## Objective-timere
+
+To kompakte timerfelter flankerer topbaren. Venstre felt viser det nærmeste kendte objective på Baron-siden (Grubs → Herald → Baron); højre felt viser Dragon eller Elder. En nedtælling under 30 sekunder får en rolig markering. Første spawns er mærket **FIRST SPAWN**.
+
+LHM's `nextBaronTime` og `nextDragonTime` er absolutte tidspunkter i kampuret, ikke resterende sekunder. HUD'en trækker det aktuelle kampur fra, så pause og replayhastighed følges. Udløbne, manglende eller forældede værdier vises som **—**, aldrig som et ubevist LIVE. Ved replayhop sættes uændrede OCR-tidspunkter i karantæne, indtil kilden leverer et nyt tidspunkt. Opdateringer genbruger DOM og billeder.
+
+Første spawns bruger standardreglerne for **Summoner's Rift 2026** i `CLASSIC` / `Map11`: Dragon 5:00, Grubs 8:00, Herald 15:00 og Baron 20:00. Direkte LHM-tidspunkter har forrang. Grubs-/Herald-felter forsvinder, når den planlagte første spawn er passeret; addon leverer ikke deres faktiske respawn- eller live-status. Gamle replays og alternative køer kan have andre spawnregler. LHM oplyser ikke en pålidelig patch-/køidentitet, så denne standardprofil er beregnet til aktuelle turneringskampe. Brug **Slå planlagte førstespawns fra** i LHM-indstillingerne ved ældre replays eller andre køer; direkte LHM-timere forbliver aktive.
+
+Senere Baron-/Dragon-spawns kræver, at LHM kan aflæse spillets synlige objective-timere. Native timerdata kan mangle, selvom andre kampdata fungerer. Der udledes ikke nye respawntidspunkter fra ustabile OCR-tællere eller popup-tidspunktet. Elder følger det faktiske `nextDragon`-felt.
+
+Regelkilder: [Riot 25.09: Grubs og Herald](https://www.leagueoflegends.com/en-us/news/game-updates/patch-25-09-notes/), [Riot 26.1: Baron og øvrige epic spawns](https://www.leagueoflegends.com/en-gb/news/game-updates/patch-26-1-notes/), [Riot 9.23: Dragon](https://www.leagueoflegends.com/en-us/news/game-updates/patch-9-23-notes/).
 
 ## Spillerpaneler og partnerrotation
 
@@ -46,7 +60,7 @@ To spejlede spillerpaneler ligger over spillets native sidepaneler ved 1920×108
 
 Det verificerede LHM 7.1.1 spectator-feed sender **ikke** resterende summoner-cooldowns, ultimate-readiness eller HP/mana for alle spillere. Spell-ikonerne angiver valg, ikke om en spell er klar. Ingen timere eller healthbars estimeres. De dækkede native health-/manafelter erstattes derfor ikke. Brug **Skjul spillerpaneler**, hvis spillets egne felter skal være synlige.
 
-En fast 244×106-boks øverst til venstre, over spillerpanelet og ved siden af topbaren, roterer mellem Esport Danmark, Shark Gaming Ligaen og Esportligaen hvert niende sekund med bløde overgange. Den bliver stående, når scoreboardet vises. Billednoder genbruges gennem telemetri-opdateringer. **Skjul partnerlogoer** slår boksen fra. Logoerne er hentet fra organisationernes officielle sider og følger med ZIP'en; kilder står i `assets/partners/NOTICE.md`.
+En fast 200×78-boks øverst til venstre, over spillerpanelet og ved siden af topbaren, roterer mellem Esport Danmark, Shark Gaming Ligaen og Esportligaen hvert niende sekund med bløde overgange. Den bliver stående, når scoreboardet vises. Billednoder genbruges gennem telemetri-opdateringer. **Skjul partnerlogoer** slår boksen fra. Logoerne er hentet fra organisationernes officielle sider og følger med ZIP'en; kilder står i `assets/partners/NOTICE.md`.
 
 Datakilder: [Lexogrines offentlige spillertyper](https://github.com/lexogrine/league_of_legends_react_hud/blob/main/src/api/interfaces.ts), [Riot Live Client Data API](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api). Statiske cooldown-værdier i Data Dragon er ikke en spillers resterende cooldown og bruges ikke som sådan.
 

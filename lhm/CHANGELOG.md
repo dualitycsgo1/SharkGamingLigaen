@@ -1,5 +1,15 @@
 # LHM HUD ændringer
 
+## 1.3.0 · 5. december 2026
+
+- Kompakt topbar (1120×72), scoreboard (1100×300), partnerboks (200×78) og divisionslogo (210×60). Smallere sidepaneler dækker fortsat native spillerfelter med samme portræt- og nickstørrelse.
+- To timerfelter viser næste topside-objective og Dragon/Elder. Første spawns følger verificerede 2026-regler for standard Summoner’s Rift; senere spawns bruger LHM’s absolutte OCR-tidspunkter.
+- Timerne følger kampuret, afviser udløbne/ugyldige data og beskytter mod gamle OCR-tidspunkter efter replayhop. Manglende oplysninger vises som —.
+- Scoreboardets ind-/udanimation, stabile billednoder, logorotation, genveje og 7-sekunders objective-meddelelser er bevaret.
+
+
+Verificeret med 135 automatiske tests, syntakskontrol, ZIP-build og browserlayout i 1920×1080 med aktuelle spillerdata og særskilte timer-fixtures. Native import og afprøvning i LHM foretages af produceren.
+
 ## 1.2.2 · 4. december 2026
 
 - Globale LHM-genveje Ctrl+Alt+F1–F5 til scoreboard, draft, hele HUD'en, spillerpaneler og partnerlogoer. Kombinationerne kan ændres i LHM. Ændring af URL-/uændrede panelindstillinger nulstiller ikke aktive genvejsvalg.

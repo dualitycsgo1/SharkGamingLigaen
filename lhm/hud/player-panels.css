@@ -4,7 +4,7 @@
  position:absolute;
  top:115px;
  left:0;
- width:150px;
+ width:132px;
  height:560px;
  box-sizing:border-box;
  background:#071122;
@@ -14,24 +14,26 @@
  overflow:hidden;
 }
 .player-panels .player-panel--red{--player-accent:#35ded5;left:auto;right:0;border-right:0;border-left:2px solid #35ded5;box-shadow:-4px 5px 12px #0005}
-.player-panels .player-panel__header{height:20px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 9px;background:#0e1c33;border-bottom:1px solid #22354f;color:#c4d2e7;font-size:9px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;line-height:1}
+.player-panels .player-panel__header{height:20px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 7px;background:#0e1c33;border-bottom:1px solid #22354f;color:#c4d2e7;font-size:9px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;line-height:1}
 .player-panels .player-panel--red .player-panel__header{flex-direction:row-reverse}
 .player-panels .player-panel__header>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .player-panels .player-panel__connection{width:3px;height:7px;flex:none;background:var(--player-accent);transform:skewX(-18deg)}
 .player-panels.is-stale .player-panel__connection{background:#d6ad66}
-.player-panels .player-panel__row{position:relative;height:104px;box-sizing:border-box;padding:7px 9px 9px;background:#071122;border-bottom:1px solid #20324b;overflow:hidden}
+.player-panels .player-panel__row{position:relative;height:104px;box-sizing:border-box;padding:7px 7px 9px;background:#071122;border-bottom:1px solid #20324b;overflow:hidden}
 .player-panels .player-panel__row:nth-child(even){background:#0a162a}
 .player-panels .player-panel__row:before{content:'';position:absolute;right:0;top:7px;width:3px;height:21px;background:var(--player-accent);transform:skewY(-30deg);opacity:.55}
 .player-panels .player-panel--red .player-panel__row:before{right:auto;left:0;transform:skewY(30deg)}
-.player-panels .player-panel__identity{height:16px;display:flex;align-items:center;gap:5px;margin-bottom:6px;min-width:0}
+.player-panels .player-panel__identity{height:16px;display:flex;align-items:center;margin-bottom:6px;min-width:0}
 .player-panels .player-panel--red .player-panel__identity{flex-direction:row-reverse}
-.player-panels .player-panel__role{display:flex;align-items:center;justify-content:center;flex:none;width:13px;height:13px;color:#7187a6;font-size:9px}
+/* Overlay the role at the portrait's inner top corner, freeing the full name line. */
+.player-panels .player-panel__role{position:absolute;top:29px;left:55px;z-index:3;display:flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid #536a8759;background:#050b16ed;color:#7187a6;font-size:9px}
+.player-panels .player-panel--red .player-panel__role{left:auto;right:55px}
 .player-panels .player-panel__role>img{display:block;width:13px;height:13px;object-fit:contain;filter:brightness(0) invert(1);opacity:.66}
-.player-panels .player-panel__nickname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:800;letter-spacing:-.15px}
+.player-panels .player-panel__nickname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:800;letter-spacing:-.15px}
 .player-panels .player-panel__nickname.is-long{font-size:10.5px}
 .player-panels .player-panel--red .player-panel__nickname{text-align:right}
-.player-panels .player-panel__body{height:64px;display:flex;align-items:center;justify-content:space-between;gap:9px;padding-right:10px}
-.player-panels .player-panel--red .player-panel__body{flex-direction:row-reverse;padding-right:0;padding-left:10px}
+.player-panels .player-panel__body{height:64px;display:flex;align-items:center;justify-content:space-between;gap:7px;padding-right:6px}
+.player-panels .player-panel--red .player-panel__body{flex-direction:row-reverse;padding-right:0;padding-left:6px}
 .player-panels .player-panel__portrait{position:relative;display:block;width:64px;height:64px;flex:none;box-sizing:border-box;background:#12213a;border:1px solid #3c526f;clip-path:polygon(0 0,100% 0,100% 86%,86% 100%,0 100%);overflow:hidden}
 .player-panels .player-panel--red .player-panel__portrait{clip-path:polygon(0 0,100% 0,100% 100%,14% 100%,0 86%)}
 .player-panels .player-panel__champion{display:block;width:100%;height:100%;object-fit:cover}

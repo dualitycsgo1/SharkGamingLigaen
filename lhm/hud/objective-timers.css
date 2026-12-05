@@ -1,0 +1,16 @@
+.objective-timers{position:absolute;inset:0;pointer-events:none;z-index:4}
+.objective-timer{--timer-accent:#ac92ce;position:absolute;top:0;left:236px;width:160px;height:72px;display:flex;align-items:center;gap:12px;padding:8px 14px;background:linear-gradient(110deg,#0d1829f5,#080f1eea);border-top:1px solid #ffffff12;border-bottom:2px solid #ac92ce75;box-shadow:0 4px 9px #0005}
+.objective-timer--dragon{--timer-accent:#d5b67b;left:auto;right:236px;border-bottom-color:#d5b67b75;flex-direction:row-reverse;text-align:right;background:linear-gradient(250deg,#0d1829f5,#080f1eea)}
+.objective-timer__icon{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:42px}
+.objective-timer__icon>.objective-icon{width:34px;height:36px;filter:drop-shadow(0 2px 3px #0008)}
+.objective-timer__copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.objective-timer__label{font-size:10px;font-weight:700;letter-spacing:1.6px;color:#c5d3e6;line-height:1}
+.objective-timer__copy>strong{font-size:25px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.3px;color:#f5f8ff}
+.objective-timer__detail{font-size:7px;line-height:1.3;letter-spacing:.8px;white-space:nowrap;color:#97a9c2}
+.objective-timer.is-soon{border-bottom-color:var(--timer-accent);background:#121d2e}
+.objective-timer.is-soon .objective-timer__copy>strong{color:#f4d395;text-shadow:0 0 12px #f4d39526}
+.objective-timer.is-soon .objective-timer__icon{animation:objective-timer-pulse 2s ease-in-out infinite}
+.objective-timer.is-unknown .objective-timer__icon{opacity:.45;filter:saturate(.3)}
+.objective-timer.is-unknown .objective-timer__copy>strong{color:#8190a8}
+@keyframes objective-timer-pulse{50%{filter:brightness(1.3)}}
+@media(prefers-reduced-motion:reduce){.objective-timer.is-soon .objective-timer__icon{animation:none}}
