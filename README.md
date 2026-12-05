@@ -33,7 +33,7 @@ Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer s
 ## Setup og afvikling
 
 1. Åbn **Setup** i venstremenuen.
-2. Vælg division og derefter kamp fra kampprogrammet.
+2. Vælg division og derefter kamp fra kampprogrammet. Serieformatet læses fra **Kampoverblik, kolonne H**. Hvis det mangler eller er ugyldigt, skal du vælge **BO1, BO3 eller BO5** i Setup.
 3. Indsæt draft-URL, inklusive `?game=1` (eller det aktuelle game), og vælg sekunder per indslag.
 4. Tryk **Klargør produktion**. LHM-HUD'en får straks kampens hold, logoer, spillere og seriescore og kræver ikke TAKE. Pause og Studio klargøres i preview, og Interview får kampens spillerliste; OBS-program ændres ikke.
 
@@ -52,6 +52,21 @@ Scenarier giver **3 point for sejr og 0 for nederlag**. Regel 6.5 afgør pointli
 **Studio:** Et transparent lag til kamerabilledet med live draft, holdkort, kampbar eller rent kamera. Vælg grafik → kontrollér preview → TAKE. Live picks og bans fortsætter efter TAKE, men skifter aldrig automatisk grafik. Holdnavne og logoer kommer fra Setup. Hold 1 sættes som blue side; **Byt blue / red side** opdaterer LHM-HUD'en straks og klargør Studio-grafikkens sidefordeling i preview. Studio-grafikken kræver fortsat TAKE. Draft-slotnumre er pick-slots, ikke bekræftede spillerroller.
 
 **Skjul output** gør den valgte browserkilde transparent. TAKE viser den igen. TAKE skifter ikke scene i OBS. In Game er uændret.
+
+## Serieresultater og HUD-markeringer
+
+I **Pause** og **Studio** findes **Serie & game-resultat** for den aktive kamp:
+
+1. Vælg det game, der skal afvikles.
+2. Efter kampen: tryk **[hold] vandt game N**. HUD'ens sejrmarkeringer og serieresultat opdateres straks uden TAKE.
+3. Brug **Fortryd registrering**, hvis resultatet skal fjernes, eller vælg det andet hold for at rette vinderen.
+4. Tryk **Næste game**, når næste draft/game skal begynde. Kampnummer og draft-link skifter sammen; gamle picks og bans ryddes i preview.
+
+BO1 har én sejrmarkering, BO3 har to, og BO5 har tre under hvert hold. Resultater gemmes per game og hold-ID, så dobbeltklik ikke giver ekstra sejre, og sejrene følger holdet ved blue/red-byt. Når et hold når det krævede antal sejre, markeres serien som afgjort. En registrering kan stadig rettes eller fortrydes.
+
+Format fra Sheetet har forrang. Alle 171 kampe i de fire divisionsark var BO3 ved kontrollen den 5. december 2026; BO5 understøttes også. Ukendt format bliver ikke automatisk til BO3. De oprindelige totalscorer fra Sheetet indgår som seriens udgangspunkt; games i det importerede resultat kan ikke registreres igen. Nye registreringer gemmes lokalt og bevares efter servergenstart og fornyet Setup af samme kamp. En ny kamp starter sin egen serie. Der skrives **ikke** resultater tilbage til Google Sheets.
+
+Seriekontrol opdaterer LHM direkte og klargør grafikkerne i preview. OBS-program ændres fortsat kun ved TAKE. Den eksisterende HUD 1.3.0 understøtter markeringerne; denne controllerfunktion kræver opdateret/genstartet Node-server og genindlæsning af kontrolpanelet.
 
 ## Data og holdkort
 

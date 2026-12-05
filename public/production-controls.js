@@ -1,3 +1,4 @@
+import {mountSeriesControls,parseSeriesFormat,renderSetupFormat,seriesFormatLabel} from './series-controls.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cueNames={match:'Næste kamp',standings:'Stillingen',today:'Øvrige kampe i dag',projection:'På spil',lineup1:'Holdkort · hjemme',lineup2:'Holdkort · ude',draft:'Live draft',clear:'Rent kamerabillede'};
 export async function connectBridge(post,forceExtension=false){
@@ -9,23 +10,71 @@ export async function connectBridge(post,forceExtension=false){
 export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty}){
  const owner=crypto.randomUUID();root.dataset.setupOwner=owner;
  let step=1,leagues=[],data=null,leagueId=state.setup?.leagueId||'',matchId=state.setup?.matchId||'',draftUrl=state.setup?.draftUrl||'',interval=state.setup?.interval||14,error='',loading=false;
- const render=()=>{if(!root.isConnected||root.dataset.setupOwner!==owner)return;root.innerHTML=`<div class="setup-wrap"><div class="setup-intro"><span class="eyebrow">KAMPDAGENS OPSÆTNING</span><h2>Kampopsætning</h2></div><ol class="setup-steps">${['Division','Kamp','Draft & forbindelse'].map((x,i)=>`<li class="${step===i+1?'current':step>i+1?'done':''}"><span>${i+1}</span>${x}</li>`).join('')}</ol><form id="setup-form" class="setup-card">${step===1?`<h3>Hvilken division dækker I?</h3><label>Division<select name="division" ${loading?'disabled':''}><option value="">Vælg division…</option>${leagues.map(l=>`<option value="${l.id}" ${l.id===leagueId?'selected':''}>${esc(l.name)}</option>`).join('')}</select></label><p>Hold, stillinger og kampprogram hentes fra divisionens ark.</p>`:step===2?`<h3>Vælg dagens kamp</h3><p>${esc(data?.name)} · ${data?.matches.length||0} kampe</p><label>Kamp<select name="match"><option value="">Vælg kamp…</option>${data.matches.map(m=>`<option value="${m.id}" ${m.id===matchId?'selected':''}>${esc(m.date)} · ${esc(m.time)} — ${esc(data.teams.find(t=>t.id===m.team1Id)?.name)} / ${esc(data.teams.find(t=>t.id===m.team2Id)?.name)}${m.completed?' · Afsluttet':''}</option>`).join('')}</select></label>${data.stale?'<p class="info">Gemte data: Sheets kunne ikke opdateres.</p>':''}`:`<h3>Forbind live draft</h3><label>Draft-URL<input name="draftUrl" type="url" required value="${esc(draftUrl)}" placeholder="https://drafter.lol/draft/…?game=1"></label><label>Pauserotation · sekunder per grafik<input name="interval" type="number" min="8" max="60" value="${interval}" required></label><div class="setup-summary"><b>${esc(data.name)}</b><p>${esc(data.teams.find(t=>t.id===data.matches.find(m=>m.id===matchId)?.team1Id)?.name)} <span>vs</span> ${esc(data.teams.find(t=>t.id===data.matches.find(m=>m.id===matchId)?.team2Id)?.name)}</p></div><p>LHM-HUD’en bruger kampen straks, når du trykker Klargør produktion. Pause og Studio klargøres i preview; OBS-program skifter ved TAKE.</p><p class="setup-footnote">Server-bridgen åbner draften automatisk, når Chromium-workeren er installeret. Chrome-udvidelsen kan bruges som alternativ.</p>`}<p class="setup-error" role="alert">${esc(error)}</p><div class="setup-actions">${step>1?'<button type="button" id="setup-back">Tilbage</button>':''}<button class="primary" type="submit" ${loading?'disabled':''}>${loading?'Henter…':step===3?'Klargør produktion':'Fortsæt'}</button></div></form></div>`;
- root.querySelector('#setup-back')?.addEventListener('click',()=>{step--;error='';render();});
- root.querySelector('form').oninput=()=>onDirty();
- root.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);error='';try{if(step===1){const chosen=f.get('division');if(!chosen)throw Error('Vælg en division');if(chosen!==leagueId)matchId='';leagueId=chosen;loading=true;render();data=await post('/api/league',{id:leagueId});step=2;}else if(step===2){matchId=f.get('match');if(!matchId)throw Error('Vælg en kamp');step=3;}else{draftUrl=f.get('draftUrl');interval=Number(f.get('interval'));loading=true;render();const next=await post('/api/setup',{leagueId,matchId,draftUrl,interval,revision:getState().revision});onDone(next);return;}}catch(e){error=e.message;}finally{loading=false;render();}};
+ let manualFormat=(state.setup?.formatSource||state.setup?.series?.formatSource)==='manual'?(state.setup.format||state.setup.series?.format||''):'';
+ const render=()=>{
+  if(!root.isConnected||root.dataset.setupOwner!==owner)return;
+  const match=data?.matches.find(value=>value.id===matchId);
+  const sheetFormat=parseSeriesFormat(match?.format);
+  const selectedFormat=sheetFormat?.format||manualFormat;
+  const teamName=id=>data?.teams.find(team=>team.id===id)?.name||'';
+  let content;
+  if(step===1)content=`<h3>Hvilken division dækker I?</h3><label>Division<select name="division" ${loading?'disabled':''}><option value="">Vælg division…</option>${leagues.map(league=>`<option value="${esc(league.id)}" ${league.id===leagueId?'selected':''}>${esc(league.name)}</option>`).join('')}</select></label><p>Hold, stillinger og kampprogram hentes fra divisionens ark.</p>`;
+  else if(step===2)content=`<h3>Vælg dagens kamp</h3><p>${esc(data?.name)} · ${data?.matches.length||0} kampe</p><label>Kamp<select name="match" required><option value="">Vælg kamp…</option>${data.matches.map(value=>`<option value="${esc(value.id)}" ${value.id===matchId?'selected':''}>${esc(value.date)} · ${esc(value.time)} — ${esc(teamName(value.team1Id))} / ${esc(teamName(value.team2Id))}${value.completed?' · Afsluttet':''}</option>`).join('')}</select></label>${renderSetupFormat(match,manualFormat)}${data.stale?'<p class="info">Gemte data: Sheets kunne ikke opdateres.</p>':''}`;
+  else content=`<h3>Forbind live draft</h3><label>Draft-URL<input name="draftUrl" type="url" required value="${esc(draftUrl)}" placeholder="https://drafter.lol/draft/…?game=1"></label><label>Pauserotation · sekunder per grafik<input name="interval" type="number" min="8" max="60" value="${esc(interval)}" required></label><div class="setup-summary"><b>${esc(data.name)}</b><p>${esc(teamName(match?.team1Id))} <span>vs</span> ${esc(teamName(match?.team2Id))}</p><small class="setup-summary-format">${seriesFormatLabel(selectedFormat)}</small></div><p>LHM-HUD’en bruger kampen straks, når du trykker Klargør produktion. Pause og Studio klargøres i preview; OBS-program skifter ved TAKE.</p><p class="setup-footnote">Server-bridgen åbner draften automatisk, når Chromium-workeren er installeret. Chrome-udvidelsen kan bruges som alternativ.</p>`;
+  root.innerHTML=`<div class="setup-wrap"><div class="setup-intro"><span class="eyebrow">KAMPDAGENS OPSÆTNING</span><h2>Kampopsætning</h2></div><ol class="setup-steps">${['Division','Kamp','Draft & forbindelse'].map((label,index)=>`<li class="${step===index+1?'current':step>index+1?'done':''}"><span>${index+1}</span>${label}</li>`).join('')}</ol><form id="setup-form" class="setup-card">${content}<p class="setup-error" role="alert">${esc(error)}</p><div class="setup-actions">${step>1?`<button type="button" id="setup-back" ${loading?'disabled':''}>Tilbage</button>`:''}<button class="primary" type="submit" ${loading?'disabled':''}>${loading?'Henter…':step===3?'Klargør produktion':'Fortsæt'}</button></div></form></div>`;
+  const form=root.querySelector('form');
+  root.querySelector('#setup-back')?.addEventListener('click',()=>{
+   if(loading)return;
+   if(step===3){const values=new FormData(form);draftUrl=values.get('draftUrl');interval=Number(values.get('interval'));}
+   step--;error='';render();
+  });
+  const matchSelect=root.querySelector('[name="match"]');
+  if(matchSelect)matchSelect.onchange=()=>{if(matchId!==matchSelect.value)manualFormat='';matchId=matchSelect.value;error='';render();};
+  const formatSelect=root.querySelector('[name="format"]');
+  if(formatSelect)formatSelect.onchange=()=>{manualFormat=formatSelect.value;};
+  form.oninput=()=>onDirty();
+  form.onsubmit=async event=>{
+   event.preventDefault();if(loading)return;
+   const values=new FormData(event.target);error='';
+   try{
+    if(step===1){
+     const chosen=values.get('division');if(!chosen)throw Error('Vælg en division');
+     if(chosen!==leagueId){matchId='';manualFormat='';}
+     leagueId=chosen;loading=true;render();data=await post('/api/league',{id:leagueId});step=2;
+    }else if(step===2){
+     matchId=values.get('match');const chosen=data.matches.find(value=>value.id===matchId);
+     if(!chosen)throw Error('Vælg en kamp');
+     if(!parseSeriesFormat(chosen.format)){
+      manualFormat=parseSeriesFormat(values.get('format'))?.format||'';
+      if(!manualFormat)throw Error('Vælg BO1, BO3 eller BO5, før du fortsætter.');
+     }
+     step=3;
+    }else{
+     const chosen=data.matches.find(value=>value.id===matchId);
+     const override=!parseSeriesFormat(chosen?.format);
+     if(override&&!parseSeriesFormat(manualFormat))throw Error('Vælg et gyldigt serieformat i kampvalget.');
+     draftUrl=values.get('draftUrl');interval=Number(values.get('interval'));loading=true;render();
+     const next=await post('/api/setup',{leagueId,matchId,draftUrl,interval,...(override?{format:manualFormat}:{}),revision:getState().revision});
+     onDone(next);return;
+    }
+   }catch(cause){error=cause.message;}
+   finally{loading=false;render();}
+  };
  };
- render();post('/api/leagues').then(r=>{leagues=r.leagues;render();}).catch(e=>{error=e.message;render();});
+ render();post('/api/leagues').then(result=>{leagues=result.leagues;render();}).catch(cause=>{error=cause.message;render();});
 }
-export function mountRundown({root,state,channel,stage,onDirty,action,post,notice}){
+export function mountRundown({root,state,getState=()=>state,channel,stage,onDirty,action,post,notice}){
  const s=state.preview[channel],setup=state.setup;
  const cues=channel==='pause'?['match','standings','today','projection','lineup1','lineup2']:['draft','lineup1','lineup2','match','clear'];
  const label=c=>c==='lineup1'?setup.team1:c==='lineup2'?setup.team2:cueNames[c];
  const active=channel==='pause'?s.cue:s.graphic;
  root.innerHTML=`<div class="production-summary"><div><span class="eyebrow">${esc(setup.leagueName)}</span><h2>${esc(setup.team1)} <span>vs</span> ${esc(setup.team2)}</h2></div><span id="bridge-status" class="tag">DRAFT · AFVENTER</span></div><div class="rundown-heading"><h3>${channel==='pause'?'Pauserotation':'Studiegrafikker'}</h3><p>${channel==='pause'?'Vælg indslag til preview.':'Vælg grafik. Tryk TAKE for at sende den på.'}</p></div><div class="rundown-grid">${cues.map((c,i)=>`<button type="button" class="rundown-cue ${active===c?'selected':''}" data-production-cue="${c}"><span class="cue-type">${c==='lineup1'||c==='lineup2'?'HOLDKORT':channel==='pause'?['KAMP','STILLING','KAMPPROGRAM','SCENARIER'][i]:c==='draft'?'PICK / BAN':c==='clear'?'CLEAR':'KAMP'}</span><strong>${esc(label(c))}</strong><span class="cue-bottom">${active===c?'I PREVIEW':'Vælg til preview'}<i></i></span></button>`).join('')}</div>${channel==='pause'?`<form id="rotation-form" class="rotation-bar"><label><input name="enabled" type="checkbox" ${s.rotation?.enabled?'checked':''}>Automatisk rotation</label><label>Sekunder per grafik<input name="interval" type="number" min="8" max="60" value="${s.rotation?.interval||14}"></label><button type="submit">Opdatér preview</button><p>Preview står stille. TAKE starter rotationen i program.</p></form><div class="rotation-live-state">PROGRAM: ${state.program.pause.rotation?.enabled?'AUTOMATISK ROTATION':'FAST GRAFIK'}</div><div class="timer-strip"><span>NEDTÆLLING</span><strong id="timer-display"></strong><button data-clock="start">Start</button><button data-clock="pause">Pause</button><button data-clock="reset">Nulstil</button></div><p class="small-note">Sejr: 3 point. Nederlag: 0. Tiebreak: indbyrdes opgør / intern stilling, derefter samlet map-difference. Interval ved forskellig mapscore eller uafgjort tiebreak.</p>`:`<div class="studio-tools"><a class="button-link" href="${esc(setup.draftUrl)}" target="_blank" rel="noreferrer">Åbn draft i ny fane</a><button type="button" id="swap-sides">Byt blue / red side</button><button type="button" id="connect-bridge">Brug Chrome-bridge</button><p>Blue/red-ændringer gælder straks i LHM-HUD’en. Studio-grafikken skifter ved TAKE.</p><p id="bridge-message">Draften opdateres live, når den er taget på. Skift mellem grafikker kræver altid TAKE.</p></div>`}`;
- root.querySelectorAll('[data-production-cue]').forEach(b=>b.onclick=()=>stage({...s,...(channel==='pause'?{cue:b.dataset.productionCue,rotation:{...s.rotation,enabled:false}}:{graphic:b.dataset.productionCue})}));
+ const seriesRoot=root.ownerDocument.createElement('div');seriesRoot.className='series-mount';root.querySelector('.production-summary').after(seriesRoot);
+ mountSeriesControls({root:seriesRoot,state,getState,action,notice});
+ root.querySelectorAll('[data-production-cue]').forEach(b=>b.onclick=()=>{const current=getState().preview[channel];return stage({...current,...(channel==='pause'?{cue:b.dataset.productionCue,rotation:{...current.rotation,enabled:false}}:{graphic:b.dataset.productionCue})});});
  root.querySelector('#rotation-form')?.addEventListener('input',()=>onDirty());
- root.querySelector('#rotation-form')?.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);stage({...s,cue:'match',rotation:{...s.rotation,enabled:f.has('enabled'),interval:Number(f.get('interval'))}});});
+ root.querySelector('#rotation-form')?.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),current=getState().preview[channel];stage({...current,cue:'match',rotation:{...current.rotation,enabled:f.has('enabled'),interval:Number(f.get('interval'))}});});
  root.querySelectorAll('[data-clock]').forEach(b=>b.onclick=()=>action('timer',{command:b.dataset.clock}));
- root.querySelector('#swap-sides')?.addEventListener('click',()=>stage({...s,swapSides:!s.swapSides}));
+ root.querySelector('#swap-sides')?.addEventListener('click',()=>{const current=getState().preview[channel];return stage({...current,swapSides:!current.swapSides});});
  root.querySelector('#connect-bridge')?.addEventListener('click',async()=>{try{const result=await connectBridge(post,true);notice(result.ok?(result.worker?'Server-bridge er aktiveret. Draften åbnes automatisk.':'Bridge tilkoblet. Åbn draft-linket i samme browser.'):result.error);}catch(e){notice(e.message);}});
 }

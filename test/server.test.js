@@ -5,11 +5,69 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve,sep} from 'node:path';
 const token='test-control-token-not-for-production',bridge='test-bridge-token';
 async function start(dir){const child=spawn(process.execPath,['server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,DRAFT_WORKER_ENABLED:'false',PORT:'0',HOST:'127.0.0.1',DATA_DIR:dir,CONTROL_TOKEN:token,BRIDGE_TOKEN:bridge},stdio:['ignore','pipe','pipe']});const origin=await new Promise((resolve,reject)=>{let text='';const timer=setTimeout(()=>reject(Error('Server timeout')),5000);child.stdout.on('data',d=>{text+=d;const m=text.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});child.on('exit',code=>{clearTimeout(timer);reject(Error('Server exit '+code));});child.stderr.on('data',d=>{clearTimeout(timer);reject(Error(String(d)));});});return{child,origin};}
 async function stop(child){await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});}
 function sseMessages(reader){let pending='';const decoder=new TextDecoder();return async()=>{while(!pending.includes('\n\n')){const {value,done}=await reader.read();if(done)throw Error('SSE ended before the expected update');pending+=decoder.decode(value,{stream:true});}const end=pending.indexOf('\n\n'),event=pending.slice(0,end);pending=pending.slice(end+2);return JSON.parse(event.replace(/^data: /,''));};}
+
+test('Series results reach the HUD immediately, follow team identities, advance draft and survive restart',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'shark-series-'));let running;
+ try{
+  const cfg=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
+  const league=parseLeague(JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url))),cfg);
+  await writeFile(join(dir,'league-'+cfg.id+'.json'),JSON.stringify(league));running=await start(dir);let {origin}=running;
+  const post=async(path,data)=>{const response=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(data)});return {status:response.status,data:await response.json()};};
+  let state=await(await fetch(origin+'/api/state')).json();
+  let response=await post('/api/setup',{leagueId:cfg.id,matchId:'row-4',draftUrl:'https://drafter.lol/draft/X3MGLG_S?game=1',format:'BO5',revision:state.revision});
+  assert.equal(response.status,200,JSON.stringify(response.data));state=response.data;assert.equal(state.setup.series.format,'BO3');
+  const originalProgram=structuredClone(state.program),oldPause=structuredClone(state.preview.pause),blueId=state.setup.lol.blue.id,redId=state.setup.lol.red.id;
+  const act=async(type,extra={})=>{const response=await post('/api/action',{type,channel:'studio',revision:state.revision,...extra});assert.equal(response.status,200,JSON.stringify(response.data));state=response.data;return state;};
+  const live=async()=>(await(await fetch(origin+'/api/lol/state')).json()).context;
+  assert.equal((await post('/api/action',{type:'series-result',channel:'studio',revision:state.revision,game:1,winnerTeamId:'foreign-team'})).status,400);
+  assert.equal((await post('/api/action',{type:'series-result',channel:'studio',revision:0,game:1,winnerTeamId:blueId})).status,409);
+  const abort=new AbortController(),events=await fetch(origin+'/api/lol/events',{signal:AbortSignal.any([abort.signal,AbortSignal.timeout(5000)])});
+  const reader=events.body.getReader(),message=sseMessages(reader);
+  try{
+   await message();await act('series-result',{game:1,winnerTeamId:blueId});
+   const pushed=(await message()).context;assert.equal(pushed.blue.score,1);assert.equal(pushed.red.score,0);
+  }finally{await reader.cancel();abort.abort();}
+  await act('series-result',{game:1,winnerTeamId:blueId});assert.equal((await live()).blue.score,1);
+  await act('stage',{channel:'pause',scene:oldPause});assert.equal(state.preview.pause.league.match.score1,1);assert.equal((await live()).blue.score,1);
+  await act('stage',{scene:{...state.preview.studio,swapSides:true}});
+  assert.equal((await live()).red.id,blueId);assert.equal((await live()).red.score,1);
+  await act('series-result',{game:1,winnerTeamId:redId});assert.equal((await live()).blue.score,1);assert.equal((await live()).red.score,0);
+  await act('series-result',{game:1,winnerTeamId:null});assert.equal((await live()).blue.score,0);
+  await act('series-result',{game:1,winnerTeamId:blueId});
+  await act('series-game',{game:2});assert.equal(state.setup.game,2);assert.equal((await live()).game,2);
+  const bridgeConfig=await(await fetch(origin+'/api/bridge-config',{headers:{Authorization:`Bearer ${bridge}`}})).json();assert.equal(bridgeConfig.game,2);
+  assert.ok(state.preview.studio.bluePicks.every(value=>value===''));assert.match(state.setup.draftUrl,/game=2/);
+  await act('series-result',{game:2,winnerTeamId:blueId});assert.equal((await live()).red.score,2);
+  assert.equal((await post('/api/action',{type:'series-result',channel:'studio',revision:state.revision,game:3,winnerTeamId:redId})).status,400);
+  assert.deepEqual(state.program,originalProgram);
+  await stop(running.child);running=await start(dir);origin=running.origin;
+  assert.equal((await live()).red.score,2);state=await(await fetch(origin+'/api/state')).json();assert.equal(state.setup.series.results['2'],blueId);
+ }finally{if(running&&running.child.exitCode===null)await stop(running.child);assert.ok(resolve(dir).startsWith(resolve(tmpdir())+sep+'shark-series-'));await rm(dir,{recursive:true,force:true});}
+});
+
+test('Setup requires a missing Sheet format and preserves the manual BO5 when staging graphics',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'shark-series-format-'));let running;
+ try{
+  const cfg=JSON.parse(readFileSync(new URL('../config/leagues.json',import.meta.url)))[0];
+  const league=parseLeague(JSON.parse(readFileSync(new URL('./fixtures/division-1.json',import.meta.url))),cfg);
+  league.matches.find(match=>match.id==='row-4').format='';
+  await writeFile(join(dir,'league-'+cfg.id+'.json'),JSON.stringify(league));running=await start(dir);const {origin}=running;
+  const post=async(path,data)=>{const response=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(data)});return {status:response.status,data:await response.json()};};
+  const request={leagueId:cfg.id,matchId:'row-4',draftUrl:'https://drafter.lol/draft/X3MGLG_S?game=1',revision:0};
+  const missing=await post('/api/setup',request);assert.equal(missing.status,400);assert.match(missing.data.error,/format|BO/i);
+  const selected=await post('/api/setup',{...request,format:'BO5'});assert.equal(selected.status,200,JSON.stringify(selected.data));
+  let state=selected.data;assert.equal(state.setup.series.format,'BO5');assert.equal(state.setup.series.formatSource,'manual');
+  const staged=await post('/api/action',{type:'stage',channel:'studio',revision:state.revision,scene:{...state.preview.studio,graphic:'match'}});
+  assert.equal(staged.status,200,JSON.stringify(staged.data));state=staged.data;
+  assert.equal(state.preview.studio.league.match.format,'BO5');assert.equal(state.setup.lol.format,'BO5');
+  const resaved=await post('/api/setup',{...request,revision:state.revision,format:'BO5'});assert.equal(resaved.status,200);assert.equal(resaved.data.setup.lol.format,'BO5');
+ }finally{if(running&&running.child.exitCode===null)await stop(running.child);assert.ok(resolve(dir).startsWith(resolve(tmpdir())+sep+'shark-series-format-'));await rm(dir,{recursive:true,force:true});}
+});
 test('HTTP auth, SSE, preview/program, bridge room gating, persistence and source delivery',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'shark-test-'));let running;
  try{

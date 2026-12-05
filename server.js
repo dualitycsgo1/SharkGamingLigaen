@@ -1,5 +1,6 @@
 import {createLolBridge} from './lib/lol-http.js';
 import {migrateLolMatch} from './lib/lol.js';
+import {seriesSummary} from './lib/series.js';
 import {createSseClient} from './lib/sse.js';
 import {interviewScene} from './lib/interview.js';
 import {championImages} from './lib/champion-images.js';
@@ -82,6 +83,12 @@ const server=http.createServer(async(req,res)=>{
      const choice=selection(b.scene?.selection);
      const league=choice?await leagues.get(choice.leagueId):null;
      b.scene=hydrateScene({...b.scene,selection:choice,league:null,production:null},league);
+     // Keep the format selected in Setup when staging another graphic. A Sheets
+     // refresh must not silently replace a manually selected series format.
+     if(b.scene.league?.match&&choice?.leagueId===state.setup?.leagueId&&choice.matchId===state.setup?.matchId&&state.setup?.series?.format){
+      const summary=seriesSummary(state.setup.series),match=b.scene.league.match;
+      b.scene.league.match={...match,format:summary.format,score1:summary.scores[match.team1Id],score2:summary.scores[match.team2Id],completed:summary.completed};
+     }
      if(league&&b.scene.league?.match)b.scene.production=productionContext(league,b.scene.league.match);
      // Keep the producer's scores when editing the same match; hydrateScene supplies
      // Sheets scores only when selecting a different match. Convert to sheet order
