@@ -2,7 +2,20 @@
 
 Browserbaseret streamafvikler til OBS med fire faste browserkilder, separat preview/program og Shark Gaming Ligaens CVI. Kører på Node.js 22.9+ uden npm-afhængigheder og uden buildtrin.
 
-## Start serveren
+## Castere og producere: hent den samlede Windows-pakke
+
+Hent **[SharkGamingLigaen-Casterpakke-Windows.zip fra HUD-releasen](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD)**. Pak hele ZIP-filen ud med **Udpak alle**, og behold mappen et fast sted. Pakken indeholder HUD, Chrome-bridge, lokal statistik, en SHA256-verificeret portable Node-runtime og [billedguiden](docs/SharkGamingLigaen-Guide.pdf). Ingen separat Node-installation eller npm-kommandoer er nødvendige. Kræver Windows 10/11 x64 samt League, LHM og Google Chrome.
+
+| Dobbeltklik | Brug |
+| --- | --- |
+| `01-Foerste-gang.cmd` | Åbner engangsvejledningen, LHM og Chromes udvidelser. Importér HUD-ZIP’en, indlæs `Chrome-bridge`, og godkend serveradgang som beskrevet i guiden. |
+| `02-Start-kamp.cmd` | På League/observer-pc’en: starter lokal statistik i baggrunden og åbner LHM + VPS-controlleren. Vælg selv kampen/replayet og start HUD’en i LHM, hvis nødvendigt. |
+| `03-Aabn-controller.cmd` | Åbner kun controlleren i Chrome - fx på producerens separate pc. |
+| `04-Stop-statistik.cmd` | Stopper den lokale statistikproces, som denne pakke har startet. VPS’en, LHM og Chrome bliver kørende. |
+
+LHM’s **Streamserver URL** sættes til `http://178.83.164.129:3000`; **Lokal statistikserver** sættes til `http://127.0.0.1:3000`. Startvinduet kan lukkes, mens statistik fortsætter. En allerede kørende statistikservice genbruges; andre programmer på port3000 stoppes aldrig automatisk. Kør først den gamle pakkes stopfil ved opdatering, importér den nye HUD-ZIP, og genstart hele LHM. Chrome kræver manuel engangsgodkendelse og genindlæsning af udvidelsen efter opdatering.
+
+## Teknisk: start en controller-server
 
 1. Installér **Node.js 22.9 eller nyere** fra [nodejs.org](https://nodejs.org/).
 2. Hent repository via **Code → Download ZIP**, pak det ud, eller klon:
@@ -15,7 +28,9 @@ Browserbaseret streamafvikler til OBS med fire faste browserkilder, separat prev
 
 Windows: dobbeltklik `Start-Shark.bat`. macOS: kør `./Start-Shark.command` fra Terminal (eller `npm start`). Ingen `npm install` er nødvendig. `Ctrl+C` stopper serveren.
 
-## Lokal statistik, når controlleren kører på VPS
+## Teknisk: separat statistik uden Windows-pakken
+
+Castere bør bruge Windows-pakken ovenfor. Følgende er den manuelle mulighed for udviklere og alternative installationer.
 
 På observer-pc'en køres League, LHM og den lille statistikservice. Dobbeltklik **`Start-statistik.cmd`** på Windows, eller kør **`npm run stats`** fra projektmappen. Node.js 22.9+ er det eneste krav; der kræves ingen installation af npm-pakker, login, `.env` eller forbindelse til VPS'en. Behold vinduet åbent under kampen. Den lokale controller skal ikke startes.
 

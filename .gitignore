@@ -4,3 +4,7 @@ node_modules/
 .DS_Store
 *.log
 lhm/build/
+tmp/
+output/
+releases/
+caster-kit/.state/

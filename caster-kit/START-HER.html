@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start her · Shark Gaming Ligaen</title>
+<style>
+:root{font:18px/1.6 system-ui,sans-serif;color:#14233b;background:#eef2f8}*{box-sizing:border-box}body{margin:0}header{background:#0b1323;color:white;padding:48px max(24px,calc((100vw - 1000px)/2));border-top:6px solid #2855ff}header p{color:#bdcce1}h1{font-size:38px;line-height:1.15;margin:12px 0}h2{font-size:26px;margin:0 0 16px}h3{font-size:19px;margin:0 0 8px}main{max-width:1048px;margin:auto;padding:28px 24px}section{background:white;border:1px solid #dae2ee;border-radius:12px;padding:28px;margin-bottom:24px}a{color:#164bd2}code{font:16px/1.5 Consolas,monospace;background:#eff3fa;padding:3px 6px;border-radius:4px;overflow-wrap:anywhere}li{margin:12px 0}ol{padding-left:26px}.eyebrow{color:#22d6e0;letter-spacing:2px;font-size:13px;font-weight:700}.tag{background:#eef3ff;padding:14px 18px;border-left:4px solid #2855ff}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.cmd{border:1px solid #d6dfec;border-radius:8px;padding:18px}.cmd strong{display:block;color:#164bd2}.cmd p{margin:8px 0 0}.muted{color:#607089;font-size:15px}.button{display:inline-block;background:#2855ff;color:white;border-radius:7px;padding:10px 18px;text-decoration:none;margin:4px 8px 4px 0}table{width:100%;border-collapse:collapse;font-size:16px}td{padding:10px;border-bottom:1px solid #dae2ee;vertical-align:top}footer{font-size:14px;color:#607089;padding:0 4px 32px}@media(max-width:700px){.grid{grid-template-columns:1fr}h1{font-size:30px}section{padding:20px}table,tbody,tr,td{display:block}}@media print{body{background:white}.button{background:white;color:#164bd2}section{break-inside:avoid}header{padding:20px}main{padding:10px}}
+</style>
+<header><div class="eyebrow">SHARK GAMING LIGAEN · WINDOWS-PAKKE 1.0</div><h1>Én pakke. Klar til kamp.</h1><p>Første gang sætter du LHM og Chrome op.<br>Derefter starter du med <b>02-Start-kamp.cmd</b>.</p><a class="button" href="Guide.pdf">Åbn billedguiden (PDF)</a><a class="button" href="http://178.83.164.129:3000">Åbn controlleren</a></header>
+<main>
+<section><h2>Før du starter</h2><p>Pak <b>hele ZIP-filen ud</b> med Windows' <b>Udpak alle</b>. Behold mappen et fast sted, fx <code>Dokumenter\SharkGamingLigaen</code>. Kør CMD-filerne fra den udpakkede mappe.</p><p>Pakken er til <b>Windows 10/11, 64-bit x64</b>. League, <a href="https://lhm.gg/">LHM</a> og <a href="https://www.google.com/chrome/">Google Chrome</a> skal være installeret. OBS bruges på streaming-pc'en.</p><p class="tag"><b>Node er inkluderet.</b> Du skal ikke installere Node, køre npm eller starte en lokal controller. Loginoplysninger udleveres af administratoren.</p></section>
+<section><h2>1. Første gang: LHM</h2><ol>
+<li>Dobbeltklik på <code>01-Foerste-gang.cmd</code>. Den åbner denne side, Chromes udvidelser og LHM, hvis det er installeret.</li>
+<li>Log ind i LHM, vælg <b>League of Legends</b>, og aktivér spillets integration. Kør League i <b>1920×1080 og Borderless</b>. Hold spillets <b>Score Display</b> og <b>Objective/Neutral Timers</b> synlige, så LHM kan aflæse dem.</li>
+<li>Vælg <b>HUDs → Add new HUD</b>. Importér <code>HUD\SharkGamingLigaen-LoL-HUD.zip</code> fra pakkens mappe. Denne indre ZIP skal blive samlet.</li>
+<li>Åbn HUD-indstillingerne. Sæt <b>Streamserver URL</b> til <code>http://178.83.164.129:3000</code> og <b>Lokal statistikserver</b> til <code>http://127.0.0.1:3000</code>.</li>
+</ol><p class="muted">Ved opdatering: importér den nye HUD-ZIP, luk hele LHM, og start programmet igen. Lukning af overlayet alene rydder ikke nødvendigvis gammel cache.</p></section>
+<section><h2>2. Første gang: Chrome-bridge</h2><p>Gøres på den pc og i den Chrome-profil, hvor produceren åbner controlleren og Drafter.</p><ol>
+<li>Åbn <code>chrome://extensions</code> i Chrome. Slå <b>Udviklertilstand</b> til, og klik <b>Indlæs udpakket</b>.</li>
+<li>Vælg pakkens mappe <code>Chrome-bridge</code>. Det er mappen med <code>manifest.json</code>. Behold mappen på sin placering.</li>
+<li>Fastgør <b>Shark Ligaen · Draft Bridge</b> via puslespilsikonet i Chrome. Åbn udvidelsens popup.</li>
+<li>Skriv <code>http://178.83.164.129:3000</code> i <b>Shark-server</b>. Klik <b>Giv kontrolpanelet adgang til automatisk Setup</b>, og godkend serveradgangen.</li>
+</ol><p class="tag">Chrome kræver, at du selv godkender udvidelsen og serveradgangen. CMD-filen åbner de relevante sider; den udfører ikke disse godkendelser.</p><p class="muted">Ved opdatering: udskift udvidelsens filer i samme mappe, klik Genindlæs på chrome://extensions, og genindlæs controlleren og Drafter. Tilkobl derefter igen. Hvis mappen flyttes, skal den nye mappe indlæses.</p></section>
+<section><h2>3. Hver kamp: tre nemme trin</h2><ol>
+<li><b>Start League-kampen eller replayet</b> på observer-pc'en. Dobbeltklik på <code>02-Start-kamp.cmd</code>. Statistikdelen starter i baggrunden, og LHM samt controlleren åbnes. Start den importerede HUD i LHM, hvis den ikke allerede vises.</li>
+<li><b>Log ind i controlleren.</b> I Setup vælges division, kamp, serieformat og draft-link. Klik <b>Klargør produktion</b>. I Studio: <b>Brug Chrome-bridge → Åbn draft i ny fane</b>. Behold Drafter-fanen åben.</li>
+<li><b>Kontrollér før live:</b> rigtige hold, blue/red og seriescore; kampuret bevæger sig; alle 10 spillere har KDA/CS. Kontrollér picks/bans i preview og OBS-program. Klik TAKE, når grafikken er klar.</li>
+</ol><p class="muted">Startfilen åbner programmerne. Du vælger selv kampen/replayet, logger ind og starter HUD'en i LHM, hvis det er nødvendigt. Har du producentrollen på en anden pc, bruges kun 03-Aabn-controller.cmd dér.</p></section>
+<section><h2>Hvilken fil skal jeg trykke på?</h2><div class="grid">
+<div class="cmd"><strong>01-Foerste-gang.cmd</strong><p>Åbner vejledning og de sider, du bruger til første opsætning.</p></div>
+<div class="cmd"><strong>02-Start-kamp.cmd</strong><p>På observer-pc'en: starter statistik og åbner LHM + controller.</p></div>
+<div class="cmd"><strong>03-Aabn-controller.cmd</strong><p>På producerens pc: åbner controlleren i Chrome. Starter ingen lokal statistik.</p></div>
+<div class="cmd"><strong>04-Stop-statistik.cmd</strong><p>Efter udsendelsen: stopper den statistikproces, som pakken har startet. VPS'en bliver kørende.</p></div>
+</div></section>
+<section><h2>Hvis noget mangler</h2><table>
+<tr><td><b>KDA/CS er tomme</b></td><td>Kør 02-Start-kamp.cmd på League-pc'en. Kontrollér, at kampen kører, og at LHM bruger den lokale statistikadresse.</td></tr>
+<tr><td><b>Port 3000 er optaget</b></td><td>Læs fejlen i startvinduet. En allerede kørende statistikdel genbruges. En anden server på porten skal lukkes separat.</td></tr>
+<tr><td><b>Draft vises ikke</b></td><td>Samme Chrome-profil, serveradgang givet, Brug Chrome-bridge klikket og den korrekte Drafter-fane åben. Ved næste game skal det opdaterede draft-link åbnes.</td></tr>
+<tr><td><b>HUD er væk</b></td><td>Start HUD'en i LHM. Kontrollér Ctrl+Alt+F3 og at Setup er gennemført. Genstart hele LHM efter en HUD-opdatering.</td></tr>
+<tr><td><b>Objective-timer mangler</b></td><td>Kontrollér Ctrl+Alt+F6 og Neutral Timers i League. Timeren skjules, når objective er spawnet, eller LHM ikke leverer et gyldigt tidspunkt.</td></tr>
+</table><p>Den fulde <a href="Guide.pdf">billedguide</a> forklarer OBS, genveje, seriescore, nedtælling og manuel bridge-tilkobling.</p></section>
+<footer>Pakke 1.0 · HUD 1.3.2 · 5. december 2026. Statistik kører lokalt; fælles controller og grafik kører på VPS'en. <a href="https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD">Seneste release</a>.</footer>
+</main></html>

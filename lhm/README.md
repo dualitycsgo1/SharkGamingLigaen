@@ -1,5 +1,7 @@
 # Shark Gaming Ligaen · LHM HUD
 
+**Til castere:** Brug den [samlede Windows-pakke fra HUD-releasen](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD). Den indeholder HUD, Chrome-bridge, lokal statistik, portable Node og en billedguide. Pak ud, kør `01-Foerste-gang.cmd` én gang og derefter `02-Start-kamp.cmd` på observer-pc’en. Statistik kører i baggrunden og stoppes med `04-Stop-statistik.cmd`. En separat producer-pc bruger `03-Aabn-controller.cmd`.
+
 1920×1080 LoL HUD i Sharks CVI. Transparent game-overlay, scoreboard og champion select. LHM's LoL-addon på port 1350 leverer kampdata. Streamserveren leverer spillerparringer, hold, logoer og seriescore via SSE. En lokal læseadapter på spil-pc'en leverer de originale K/D/A/CS-tal fra Riots Live Client API, fordi LHM 7.1.1 kan overskrive dem med OCR-nuldata. Spillerstatistik gemmes ikke i produktionstilstanden eller sendes via metadata-SSE.
 
 ## Importér

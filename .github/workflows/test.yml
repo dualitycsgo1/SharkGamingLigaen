@@ -17,15 +17,29 @@ jobs:
       - run: npm test
       - run: npm run pack --prefix lhm
       - run: node scripts/build-stats-helper.mjs
+      - run: node scripts/build-caster-kit.mjs
+      - run: cp docs/SharkGamingLigaen-Guide.pdf releases/SharkGamingLigaen-Guide.pdf
       - uses: actions/upload-artifact@v4
         with:
           name: SharkGamingLigaen-LoL-HUD
           path: |
             releases/SharkGamingLigaen-LoL-HUD.zip
             releases/SharkGamingLigaen-Statistik.zip
+            releases/SharkGamingLigaen-Casterpakke-Windows.zip
+            releases/SharkGamingLigaen-Guide.pdf
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test launchers with Windows PowerShell 5.1
+        shell: powershell
+        run: ./test/caster-launcher.test.ps1
   release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, windows-launcher]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,7 +65,7 @@ jobs:
               return;
             }
             const {data: release} = await github.rest.repos.getReleaseByTag({owner, repo, tag: 'HUD'});
-            for (const name of ['SharkGamingLigaen-LoL-HUD.zip', 'SharkGamingLigaen-Statistik.zip']) {
+            for (const name of ['SharkGamingLigaen-Casterpakke-Windows.zip', 'SharkGamingLigaen-LoL-HUD.zip', 'SharkGamingLigaen-Guide.pdf']) {
               const data = fs.readFileSync(`releases/${name}`);
               const digest = 'sha256:' + createHash('sha256').update(data).digest('hex');
               const existing = release.assets.find(asset => asset.name === name);
@@ -59,20 +73,25 @@ jobs:
               if (existing) await github.rest.repos.deleteReleaseAsset({owner, repo, asset_id: existing.id});
               await github.rest.repos.uploadReleaseAsset({
                 owner, repo, release_id: release.id, name, data,
-                headers: {'content-type': 'application/zip', 'content-length': data.length}
+                headers: {'content-type': name.endsWith('.pdf') ? 'application/pdf' : 'application/zip', 'content-length': data.length}
               });
             }
+            // The complete kit replaces the separate statistics download.
+            const oldStats = release.assets.find(asset => asset.name === 'SharkGamingLigaen-Statistik.zip');
+            if (oldStats) await github.rest.repos.deleteReleaseAsset({owner, repo, asset_id: oldStats.id});
             const {version} = JSON.parse(fs.readFileSync('lhm/hud/hud.json', 'utf8'));
             // HUD is the rolling caster release: its source archive must match
             // the source commit used to build the published assets.
             await github.rest.git.updateRef({owner, repo, ref: 'tags/HUD', sha: context.sha, force: true});
             await github.rest.repos.updateRelease({
-              owner, repo, release_id: release.id, name: `Shark Gaming-Ligaen HUD ${version}`,
+              owner, repo, release_id: release.id, name: `Shark Gaming-Ligaen Windows-pakke 1.0 · HUD ${version}`,
               body: [
-                '**HUD:** Importér `SharkGamingLigaen-LoL-HUD.zip` i LHM. Genstart hele LHM efter opdatering.',
-                '**Lokal statistik:** Pak `SharkGamingLigaen-Statistik.zip` ud på spil-/observer-pc’en, og start `Start-statistik.cmd`. Kræver Node.js 22.9 eller nyere. Vinduet skal køre under udsendelsen.',
-                'Sæt HUD’ens **Streamserver URL** til jeres VPS. **Lokal statistikserver** bliver `http://127.0.0.1:3000`.',
-                'Spilur, champions, objectives og timere kommer fra lokal LHM. KDA/CS kommer fra den separate lokale statistikproces. Controller, hold og seriescore ligger på VPS’en. Statistikprocessen kræver hverken login, Sheets-nøgle eller en lokal controller.',
+                '## Start her: hent kun den samlede Windows-pakke',
+                '**Hent `SharkGamingLigaen-Casterpakke-Windows.zip`, og brug Udpak alle.** Pakken indeholder HUD, Chrome-bridge, lokal statistik, Node-runtime og billedguide. Ingen separat Node-installation eller npm-kommandoer. Windows 10/11 x64; League, LHM og Google Chrome skal være installeret.',
+                '1. **Første gang:** Dobbeltklik `01-Foerste-gang.cmd`, og følg vejledningen. LHM-import og Chromes godkendelser udføres én gang.\n2. **Hver kamp:** Dobbeltklik `02-Start-kamp.cmd` på pc’en med League. Statistik starter i baggrunden, og LHM + controller åbnes. Vælg kampen/replayet, og start HUD’en i LHM, hvis nødvendigt.\n3. **Producer på en anden pc:** Brug `03-Aabn-controller.cmd`.\n4. **Efter udsendelsen:** Brug `04-Stop-statistik.cmd` på observer-pc’en.',
+                '**Guide:** `Guide.pdf` og `START-HER.html` ligger i pakken. PDF’en kan også hentes separat nedenfor. Hold hele pakkens mappe samlet.',
+                '**LHM-adresser:** Streamserver URL = `http://178.83.164.129:3000`; Lokal statistikserver = `http://127.0.0.1:3000`. Controller/OBS ligger på VPS’en. Spildata forbliver lokale.',
+                '**Opdatering:** Stop statistik med den gamle pakkes stopfil, importér den nye HUD-ZIP fra undermappen `HUD`, og genstart hele LHM. Genindlæs/opdatér Chrome-bridgen som beskrevet i guiden. Den separate HUD-ZIP nedenfor er kun nødvendig, hvis du vil opdatere HUD’en alene. Den tidligere separate statistikpakke er erstattet af den samlede pakke.',
                 `Kildekode: https://github.com/${owner}/${repo}/commit/${context.sha}`
               ].join('\n\n')
             });
