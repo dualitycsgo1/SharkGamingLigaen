@@ -1,15 +1,16 @@
 import {mountSeriesControls,parseSeriesFormat,renderSetupFormat,seriesFormatLabel} from './series-controls.js';
 import {mountSideControls} from './side-controls.js';
+import {secureRandomUUID} from './browser-crypto.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cueNames={match:'Næste kamp',standings:'Stillingen',today:'Øvrige kampe i dag',projection:'På spil',lineup1:'Holdkort · hjemme',lineup2:'Holdkort · ude',draft:'Live draft',clear:'Rent kamerabillede'};
 export async function connectBridge(post,forceExtension=false){
  const {key,workerEnabled,workerStatus}=await post('/api/bridge-key');if(workerEnabled&&!forceExtension)return workerStatus==='blocked'?{ok:false,error:'Drafter afviser server-browseren. Brug Chrome-bridgen som fallback, eller få serveradgang afklaret med Drafter.'}:{ok:true,worker:true};
- const nonce=crypto.randomUUID();
+ const nonce=secureRandomUUID();
  const wait=new Promise(resolve=>{const handler=e=>{if(e.source===window&&e.origin===location.origin&&e.data?.type==='shark:configured'&&e.data.nonce===nonce){clearTimeout(timer);removeEventListener('message',handler);resolve(e.data);}};const timer=setTimeout(()=>{removeEventListener('message',handler);resolve({ok:false,error:'Udvidelsen er ikke tilkoblet denne side. Åbn panelet i Chrome med Draft Bridge installeret. Ved VPS: giv serveradressen adgang i udvidelsens popup.'});},1800);addEventListener('message',handler);});
  window.postMessage({type:'shark:configure',nonce,key},location.origin);return wait;
 }
 export function mountSetup({root,state,getState=()=>state,post,onDone,onDirty,action}){
- const owner=crypto.randomUUID();root.dataset.setupOwner=owner;
+ const owner=secureRandomUUID();root.dataset.setupOwner=owner;
  let step=1,leagues=[],data=null,leagueId=state.setup?.leagueId||'',matchId=state.setup?.matchId||'',draftUrl=state.setup?.draftUrl||'',interval=state.setup?.interval||14,error='',loading=false;
  let manualFormat=(state.setup?.formatSource||state.setup?.series?.formatSource)==='manual'?(state.setup.format||state.setup.series?.format||''):'';
  const render=()=>{

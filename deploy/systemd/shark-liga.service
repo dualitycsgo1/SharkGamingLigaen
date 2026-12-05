@@ -1,0 +1,45 @@
+[Unit]
+Description=Shark Gaming Ligaen stream control
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=shark-liga
+Group=shark-liga
+WorkingDirectory=/opt/shark-liga/app
+EnvironmentFile=/etc/shark-liga.env
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/var/lib/shark-liga
+Environment=HOME=/var/lib/shark-liga
+ExecStart=/usr/local/bin/node /opt/shark-liga/app/server.js
+
+StateDirectory=shark-liga
+StateDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=20s
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=shark-liga
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+# StateDirectory remains writable under ProtectSystem=strict.
+# Do not enable MemoryDenyWriteExecute: Node's V8 engine needs JIT memory.
+# Do not block user namespaces if the optional Chromium sandbox is enabled.
+
+[Install]
+WantedBy=multi-user.target

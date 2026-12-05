@@ -128,6 +128,8 @@ Produktions-API kræver abonnement hos Drafter. Test uden nøgle med `test-draft
 
 Start kun **én server per produktion**. Producent og OBS skal bruge samme server. Lokal standardbinding er `127.0.0.1`.
 
+**VPS uden Docker:** Se [systemd-opsætningen](deploy/README.md). Den kører som servicebrugeren `shark-liga` på port 3000 med automatisk opstart og genstart. Koden ligger i `/opt/shark-liga/app`, mens nøgler og vedvarende data ligger uden for checkoutet. Guiden beskriver også opdatering direkte fra GitHub, backup og rollback.
+
 For adgang på jeres netværk, kopiér `.env.example` til `.env`:
 
 ```dotenv

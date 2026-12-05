@@ -1,6 +1,7 @@
+import {secureRandomUUID} from './browser-crypto.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountInterview({root,state,post,stage,onDirty,discard,notice}){
- const s=state.preview.interview,owner=crypto.randomUUID();root.dataset.interviewOwner=owner;
+ const s=state.preview.interview,owner=secureRandomUUID();root.dataset.interviewOwner=owner;
  const current=()=>root.isConnected&&root.dataset.interviewOwner===owner;
  if(!state.setup){root.innerHTML='<h2>Interview</h2><p>Vælg en kamp i Setup først.</p>';return;}
  const render=players=>{
