@@ -3,7 +3,12 @@ import {mountSetup,mountRundown,connectBridge,cueNames} from './production-contr
 import {mountLeagueControls,readLeagueSelection} from './league-controls.js';
 import {mountCountdownControls} from './countdown-controls.js';
 import {mergeControllerState} from './control-state.js';
-import {mountProducerAuth} from './producer-auth.js';
+import {createSessionClient} from './session-client.js';
+import {mountServerSettings} from './server-settings.js';
+const sessionClient=createSessionClient({onUnauthorized:()=>{document.body.hidden=true;}});
+async function startControl(){
+ const signedIn=await sessionClient.requireSession();if(!signedIn)return;
+ try{sessionStorage.removeItem('controlToken');}catch{}
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const screens=['01-Starting-Soon.png','02-Be-Right-Back.png','05-Technical-Pause.png','03-Stream-Ending.png','04-Stream-Offline.png'];
 const labels=['Starting soon','Kort pause','Teknisk pause','Tak for i dag','Offline'];
@@ -13,7 +18,7 @@ let state,channel='setup',dirty=false,editRevision=0,connected=false,busy=false,
 const names={setup:'Setup',pause:'Pause',studio:'Studio',ingame:'In Game',interview:'Interview'};
 const subtitles={setup:'Division, kamp og draft.',pause:'Pausegrafikker og nedtælling.',studio:'Grafik over kamerabilledet.',ingame:'Sponsorrotation.',interview:'Spillerinterview · fuldskærm.'};
 function notice(message=''){$('#notice').textContent=message;}
-async function post(path,data={}){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${sessionStorage.getItem('controlToken')||''}`},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Object.assign(Error(result.error||'Serverfejl'),{status:r.status});return result;}
+async function post(path,data={}){return sessionClient.request(path,{method:'POST',data});}
 function flags(){
  countdown.setAvailability({connected,busy});
  $('#take').disabled=channel==='setup'||!connected||dirty||busy;$('#blackout').disabled=!connected||busy;
@@ -45,7 +50,7 @@ function renderEditor(){
  $('#scene-form').onsubmit=async e=>{e.preventDefault();await saveForm();};
  $('#discard').onclick=()=>{dirty=false;renderEditor();flags();notice();};
  document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=async()=>{if(dirty){notice('Opdatér preview eller genindlæs felterne, før du skifter grafik.');return;}await action('stage',{scene:{...state.preview.pause,screen:b.dataset.screen}});});
- if($('#bridge-help'))$('#bridge-help').onclick=()=>$('#settings').showModal();
+ if($('#bridge-help'))$('#bridge-help').onclick=openSettings;
  if($('#import-draft'))$('#import-draft').onclick=async()=>{try{const f=new FormData($('#scene-form'));notice('Henter afsluttet draft…');const result=await post('/api/drafter',{room:f.get('room'),game:Number(f.get('game'))});for(const [k,v]of Object.entries(result.data)){if(Array.isArray(v))v.forEach((value,i)=>$('#scene-form').elements[k+i].value=value);else $('#scene-form').elements[k].value=v;}$('#scene-form').elements.source.value='manual';dirty=true;flags();notice('Import hentet. Opdatér preview, kontrollér grafikken og tryk TAKE.');}catch(e){notice(e.message);}};
  if(channel!=='ingame')mountLeagueControls({root:$('#league-controls'),form:$('#scene-form'),scene:s,channel,post,onChange:()=>{dirty=true;flags();}});
  tick();
@@ -62,14 +67,20 @@ function select(c){if(dirty){notice('Opdatér preview eller genindlæs felterne,
 $('#take').onclick=()=>action('take');$('#blackout').onclick=()=>action('blackout');
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!$('#take').disabled)action('take');}});
 document.querySelectorAll('[data-channel]').forEach(b=>b.onclick=()=>select(b.dataset.channel));
-$('#settings-button').onclick=()=>$('#settings').showModal();
-mountProducerAuth({form:$('#producer-auth'),input:$('#token'),button:$('#save-token'),status:$('#token-status'),onAuthenticated:async catalog=>{
- if(channel==='setup')await setupEditor?.refreshLeagues(catalog);
- notice('Producentnøglen er godkendt og gemt i denne fane.');
-}});
-$('#bridge-key').onclick=async()=>{try{const {key}=await post('/api/bridge-key');$('#bridge-secret').hidden=false;$('#bridge-secret').value=key;}catch(e){notice(e.message);$('#settings').close();}};
+const settingsControls=mountServerSettings({root:$('#server-settings'),client:sessionClient,onSheetsSaved:async()=>{if(channel==='setup')await setupEditor?.refreshLeagues();}});
+function openSettings(){$('#settings').showModal();void settingsControls.load();}
+$('#settings-button').onclick=openSettings;
+function showAccount(user){$('#account-name').textContent=user.username;$('#account-role').textContent=user.role==='admin'?'Administrator':'Producer';}
+showAccount(signedIn);
+$('#logout').onclick=async()=>{if($('#logout').disabled)return;$('#logout').disabled=true;try{await sessionClient.logout();}catch(cause){notice(cause.message);$('#logout').disabled=false;}};
+let sessionCheck;
+function checkSession(){if(sessionCheck)return sessionCheck;const previous=sessionClient.getUser();sessionCheck=sessionClient.requireSession().then(user=>{if(user){showAccount(user);if(previous?.role!==user.role&&$('#settings').open)void settingsControls.load();}}).catch(cause=>{if(cause.status!==401)notice('Loginstatus kunne ikke kontrolleres. Kontrollér serverforbindelsen.');}).finally(()=>{sessionCheck=null;});return sessionCheck;}
+addEventListener('focus',()=>void checkSession());document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSession();});setInterval(checkSession,60000);
 $('#all-links').innerHTML=['pause','studio','ingame','interview'].map(c=>`<a href="/output/${c}" target="_blank">${location.origin}/output/${c}</a>`).join('');
 $('#copy-source').onclick=async()=>{try{await navigator.clipboard.writeText($('#source-link').href);notice('OBS-URL kopieret.');}catch{notice('Kopiér URL’en fra linket. Browseren tillader ikke clipboard her.');}};
-const events=new EventSource('/api/events');events.onopen=()=>{connected=true;$('#connection').textContent='● Server forbundet';$('#connection').classList.remove('offline');flags();};events.onerror=()=>{connected=false;$('#connection').textContent='Forbindelse afbrudt';$('#connection').classList.add('offline');flags();};events.onmessage=e=>accept(JSON.parse(e.data));
+const events=new EventSource('/api/events');events.addEventListener('auth-expired',()=>{events.close();sessionClient.expire();});events.onopen=()=>{connected=true;$('#connection').textContent='● Server forbundet';$('#connection').classList.remove('offline');flags();};events.onerror=()=>{connected=false;$('#connection').textContent='Forbindelse afbrudt';$('#connection').classList.add('offline');flags();void checkSession();};events.onmessage=e=>accept(JSON.parse(e.data));
 function tick(){countdown.tick();const now=Date.now();$('#clock').textContent=new Date(now).toLocaleTimeString('da-DK');if(!state)return;if($('#bridge-status')){const b=state.bridge;$('#bridge-status').textContent=now-b.receivedAt<10000?`BRIDGE · ${b.room} / G${b.game}`:(state.worker?.enabled?({'starting':'SERVER · STARTER','opening':'SERVER · ÅBNER DRAFT','waiting':'SERVER · AFVENTER DRAFT-DATA','retrying':'SERVER · GENFORBINDER','stopped':'SERVER · STOPPET','blocked':'SERVER · AFVIST AF DRAFTER · BRUG CHROME-BRIDGE','idle':'SERVER · KLAR'}[state.worker.status]||'SERVER · AFVENTER DATA'):'BRIDGE · INGEN NYE DATA');}}
 select('setup');setInterval(tick,500);
+
+}
+startControl().catch(cause=>{const target=document.querySelector('#notice');if(target)target.textContent=cause.message||'Kontrolpanelet kunne ikke indlæses.';});

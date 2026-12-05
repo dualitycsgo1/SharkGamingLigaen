@@ -2,18 +2,40 @@
 
 Browserbaseret streamafvikler til OBS med fire faste browserkilder, separat preview/program og Shark Gaming Ligaens CVI. Kører på Node.js 22.9+ uden npm-afhængigheder og uden buildtrin.
 
-## Start på to minutter
+## Start serveren
 
 1. Installér **Node.js 22.9 eller nyere** fra [nodejs.org](https://nodejs.org/).
 2. Hent repository via **Code → Download ZIP**, pak det ud, eller klon:
    ```sh
    git clone https://github.com/dualitycsgo1/SharkGamingLigaen.git
    cd SharkGamingLigaen
-   npm start
    ```
-3. Åbn **http://127.0.0.1:3000**. Behold terminalen åben under produktionen.
+3. Ved en ny installation: opret første login-brugere med `scripts/bootstrap-auth.mjs` som beskrevet nedenfor. Har administratoren allerede oprettet konti, springes dette over.
+4. Kør `npm start`, åbn **http://127.0.0.1:3000**, og log ind. Behold terminalen åben under produktionen.
 
 Windows: dobbeltklik `Start-Shark.bat`. macOS: kør `./Start-Shark.command` fra Terminal (eller `npm start`). Ingen `npm install` er nødvendig. `Ctrl+C` stopper serveren.
+
+## Login og administration
+
+Kontrolpanelet og LHM-spillerparring kræver login. **Producer** kan klargøre og afvikle produktionen, styre bridge og hente HUD'en. **Admin** kan desuden administrere login-brugere og Google Sheets-nøglen under **Forbindelse & OBS**. Der følger ingen standardbrugere eller standardadgangskoder med repositoryet.
+
+Første konti oprettes lokalt på serveren med `scripts/bootstrap-auth.mjs`. Scriptet læser et JSON-array fra standard input; hvert element skal have `username`, `role` (`admin` eller `producer`) og en privat `password` på 12–256 tegn. Forbered input i en fil uden for repositoryet, som kun administratoren kan læse. På macOS/Linux:
+
+```sh
+node --env-file-if-exists=.env scripts/bootstrap-auth.mjs < /privat/shark-users.json
+```
+
+På Windows/PowerShell:
+
+```powershell
+Get-Content -Raw -LiteralPath 'C:\privat\shark-users.json' | node --env-file-if-exists=.env scripts/bootstrap-auth.mjs
+```
+
+Scriptet gemmer password-hashes i `DATA_DIR/auth-users.json` og overskriver ikke eksisterende brugere. Fjern den private inputfil efter brug; adgangskoder må ikke skrives i kommandoargumenter, Git eller logs. Senere konti håndteres under **Login-brugere**. Se [VPS-guiden](deploy/README.md) for serviceejerskab og bootstrap på en installeret server.
+
+Login bruger en 12-timers serversession med HttpOnly-cookie. Browseren gemmer ikke producentnøgler i sessionStorage. Logout, udløb eller ændring af en brugers adgang lukker brugerens private feeds; log ind igen for at fortsætte. **Hent LHM HUD** linker til [HUD-releasen med import-ZIP](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD).
+
+Under **Google Sheets** kan Admin gemme en ny servernøgle uden genstart. Feltet viser kun, om en nøgle er konfigureret, aldrig den eksisterende nøgle. Ændringen gemmes privat i `DATA_DIR/service-config.json`; `.env` er fallback for en installation uden en gemt runtime-nøgle. Sheets-nøglen skal have adgang til divisionsarkene og tillade serverens udgående adresse, hvis den er IP-begrænset.
 
 ## OBS
 
@@ -27,6 +49,8 @@ Opret fire scener med hver sin **Browser Source**, bredde **1920**, højde **108
 | In Game | `http://127.0.0.1:3000/output/ingame` | Sponsor-playlist på transparent baggrund |
 
 Slå **“Luk kilde, når den ikke er synlig” fra**. De faste URL'er ændrer sig ikke fra kamp til kamp. Brug ikke `?bus=preview` i OBS. In Game lægges oven på gameplay. Studio er et transparent lag efter Setup. Kilderne sender grafik, ikke video eller lyd.
+
+Programkilder kræver ikke login. De modtager kun renderdata for den valgte kanal via `/api/output/events?channel=…&bus=program`; setup, preview, draft-room og loginoplysninger følger ikke med. Blackout sender ikke den skjulte scenes indhold. `?bus=preview` og det tilsvarende preview-feed kræver en aktiv session. LHM's `/api/lol/state` og `/api/lol/events` er fortsat offentlige metadatafeeds med den eksisterende origin-begrænsning; lokale spillerstats beholder deres loopback-begrænsning.
 
 **TAKE skifter ikke scene i OBS.** Det publicerer preview til program for den valgte browserkilde. OBS-scener skiftes i OBS/Stream Deck som normalt. Der er ikke en obs-websocket-integration i denne version.
 
@@ -107,7 +131,7 @@ Workeren genforbinder med stigende ventetid ved almindelige netværksfejl. Mangl
 4. Åbn draft-linket i samme Chrome/Edge. Hold fanen åben og undtag den fra Memory Saver/Sleeping Tabs.
 5. Kontrollér bridge-status og preview, og tryk TAKE.
 
-Udvidelsen læser aktive picks og bans cirka hvert andet sekund. Room/game følger Setup automatisk. Manuelle forbindelsesfelter i popup er stadig tilgængelige. Bridge-nøglen kan kun sende draft-data og læse aktivt room/game. Den genereres ved hver serverstart, medmindre en privat `BRIDGE_TOKEN` sættes i `.env`.
+Udvidelsen læser aktive picks og bans cirka hvert andet sekund. Room/game følger Setup automatisk. Manuelle forbindelsesfelter i popup er stadig tilgængelige. Bridge-nøglen kan kun sende draft-data og læse aktivt room/game; den fungerer uafhængigt af browserens login-session. Hvis ingen privat `BRIDGE_TOKEN` eller runtime-nøgle findes, genereres og gemmes en nøgle, som bevares over genstarter. **Skift bridge-nøgle** tilbagekalder den gamle; tilkobl udvidelsen igen bagefter. **Server-worker** og bridge-nøglen administreres under **Forbindelse & OBS → Live draft-bridge**.
 
 Adapteren er kontrolleret mod det aktive desktop-layout: pick-navne, nummererede bans, SVG-tomme slots og numeriske champion-ID'er. Den fulde transport via installeret Chrome-udvidelse er endnu ikke afprøvet i denne session. Grafiktest med den observerede draft blev kørt isoleret som snapshot; den må ikke forveksles med en fungerende live-worker.
 
@@ -138,9 +162,9 @@ PORT=3000
 CONTROL_TOKEN=indsæt-en-tilfældig-hemmelighed-på-mindst-24-tegn
 ```
 
-Åbn `http://OBS-MASKINENS-IP:3000` fra producentens computer og angiv producentnøglen under **Forbindelse & OBS**. Den gemmes kun for fanens session. OBS på servermaskinen kan fortsat bruge localhost. Firewall skal tillade port 3000 fra producentens computer.
+Opret login-brugere som beskrevet ovenfor. `CONTROL_TOKEN` kan beholdes som privat Bearer-adgang til administrative scripts; browseren bruger brugernavn og adgangskode. Åbn `http://OBS-MASKINENS-IP:3000` fra producentens computer og log ind. OBS på servermaskinen kan fortsat bruge localhost. Firewall skal tillade port 3000 fra producentens computer.
 
-På en internetserver: kør bag HTTPS/reverse proxy, slå buffering fra for `/api/events`, og brug en vedvarende disk til `.data`. OBS og panel peger begge på serverens HTTPS-adresse. **Output-URL'er og læsning af state er offentligt tilgængelige for alle, der kan nå serveren**; læg en VPN/adgangsproxy foran ved private produktioner. Kontrolhandlinger er beskyttet af CONTROL_TOKEN. Dette repository indeholder ikke en allerede hostet tjeneste.
+På en internetserver: brug HTTPS/reverse proxy, `AUTH_SECURE_COOKIE=true`, en præcis `AUTH_PUBLIC_ORIGIN` og en vedvarende disk til `DATA_DIR`. Slå buffering fra for `/api/events`, `/api/output/events` og `/api/lol/events`. OBS og panel peger på samme serveradresse. **Programoutput og LHM-metadata er offentlige**, mens kontrolpanel, samlet `/api/state`, controllerens `/api/events` og preview kræver login. Cookie-baserede ændringer kræver også CSRF-token og samme origin. Brug VPN/adgangsproxy, hvis også programoutput skal være privat.
 
 Til VPS med worker følger `Dockerfile.worker` og `compose.yaml` med. Angiv en lang `CONTROL_TOKEN`, en privat `BRIDGE_TOKEN` og Sheets-nøglen i `.env`, og kør:
 
@@ -153,6 +177,7 @@ Compose eksponerer kun `127.0.0.1:3000` på VPS'en; sæt HTTPS/reverse proxy for
 ## Data, grafikker og vedligeholdelse
 
 - `.data/state.json`: preview, program, timer og sidste draft-data; atomisk gemt, ikke i Git. Tag backup inden ændringer. Stop serveren før gendannelse.
+- `.data/auth-users.json`: login-brugere og password-hashes. `.data/service-config.json`: private runtime-indstillinger, herunder Sheets-nøgle. Begge skal beskyttes sammen med øvrige backups; aktive sessioner ligger kun i hukommelsen og ophører ved servergenstart.
 - `public/assets`: medfølgende PNG-grafikker fra de tre ønskede Creator Pack-mapper samt Liga-logoer. Grafikkerne er kopieret med originale filnavne; castere behøver ikke den oprindelige projektmappe.
 - `lib/state.js`: validering, TAKE, countdown og API-normalisering.
 - `server.js`: Node HTTP-server, SSE, persistens og API/bridge.
@@ -187,7 +212,7 @@ Statistik-endpointet afviser både eksterne forbindelser og requests med `Forwar
 location = /api/lol/player-stats { return 404; }
 ```
 
-Auth-, Origin-/Host- og traversal-kontroller blev afprøvet i isolerede servere; ingen omgåelse blev bekræftet. Publiceret state og output er fortsat bevidst offentligt, som beskrevet under netværksopsætning. Gennemgangen omfatter ikke en faktisk VPS/reverse proxy, containerimage-scanning eller en garanti mod ukendte sårbarheder. Versionshistorik og tests erstatter ikke de beskyttelser, der skal være på den konkrete host.
+Auth-, Origin-/Host- og traversal-kontroller blev afprøvet i isolerede servere; ingen omgåelse blev bekræftet. Den aktuelle adgangsmodel giver offentligt programoutput og LHM-metadata, mens controller-state og preview kræver login, som beskrevet under netværksopsætning. Gennemgangen fra 4. december omfattede ikke en faktisk VPS/reverse proxy, containerimage-scanning eller en garanti mod ukendte sårbarheder. Versionshistorik og tests erstatter ikke de beskyttelser, der skal være på den konkrete host.
 
 Efter rettelserne og de nye HUD-genveje består 119 automatiske tests og syntakskontrollen. `npm audit` rapporterer 0 kendte sårbarheder for både HUD og worker, inklusive deres transitive dependencies. Det er en datobundet kontrol, ikke en garanti om fremtidige advisories eller fejlfri kode.
 

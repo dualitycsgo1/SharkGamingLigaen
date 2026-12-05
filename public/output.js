@@ -41,6 +41,9 @@ function render(){
  const stable=stableCountdownHTML(html);
  if(stable!==lastHTML){scene.innerHTML=html;if(key!==lastKey&&html)enterGraphic(scene);lastHTML=stable;}else if(channel==='pause'){for(const timer of scene.querySelectorAll('[data-countdown-value]'))timer.textContent=countdownText(seconds);}lastKey=key;
 }
-const events=new EventSource('/api/events');events.onmessage=e=>{state=JSON.parse(e.data);offset=state.serverTime-Date.now();render();};
+const events=new EventSource(`/api/output/events?${new URLSearchParams({channel,bus})}`);events.onmessage=e=>{state=JSON.parse(e.data);offset=state.serverTime-Date.now();render();};
+function clearPrivatePreview(){if(bus!=='preview')return;events.close();state=undefined;scene.replaceChildren();backdrop.hidden=true;haze.hidden=true;wipe.hidden=true;lastHTML='';lastKey='';}
+events.addEventListener('auth-expired',clearPrivatePreview);
+events.onerror=()=>{if(bus==='preview')fetch('/api/auth/session',{cache:'no-store'}).then(response=>response.json()).then(session=>{if(!session.authenticated)clearPrivatePreview();}).catch(()=>{});};
 // Keep last good frame on disconnect; EventSource reconnects automatically.
 function frame(){render();requestAnimationFrame(frame);}requestAnimationFrame(frame);
