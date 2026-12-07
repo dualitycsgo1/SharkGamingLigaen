@@ -1,12 +1,12 @@
 # Shark Gaming Ligaen · LHM HUD
 
-**Til castere:** Brug den [samlede Windows-pakke fra HUD-releasen](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD). Den indeholder HUD, Chrome-bridge, lokal statistik, portable Node og en billedguide. Pak ud, kør `01-Foerste-gang.cmd` én gang og derefter `02-Start-kamp.cmd` på observer-pc’en. Statistik kører i baggrunden og stoppes med `04-Stop-statistik.cmd`. En separat producer-pc bruger `03-Aabn-controller.cmd`.
+**Til castere:** Brug den [samlede Windows-pakke fra HUD-releasen](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/tag/HUD). **Pakke 1.1.0 / HUD 1.4.0 · 7. december 2026** indeholder HUD, Chrome-bridge, lokal statistik, portable Node og en billedguide. Pak ud, kør `01-Foerste-gang.cmd` én gang og derefter `02-Start-kamp.cmd` på observer-pc’en. Statistik kører i baggrunden og stoppes med `04-Stop-statistik.cmd`. En separat producer-pc bruger `03-Aabn-controller.cmd`.
 
-1920×1080 LoL HUD i Sharks CVI. Transparent game-overlay, scoreboard og champion select. LHM's LoL-addon på port 1350 leverer kampdata. Streamserveren leverer spillerparringer, hold, logoer og seriescore via SSE. En lokal læseadapter på spil-pc'en leverer de originale K/D/A/CS-tal fra Riots Live Client API, fordi LHM 7.1.1 kan overskrive dem med OCR-nuldata. Spillerstatistik gemmes ikke i produktionstilstanden eller sendes via metadata-SSE.
+1920×1080 LoL HUD i Sharks CVI. Transparent game-overlay, uigennemsigtigt scoreboard og champion select. LHM's LoL-addon på port 1350 leverer kampdata. Streamserveren leverer spillerparringer, hold, logoer og seriescore via SSE. En lokal læseadapter på spil-pc'en leverer K/D/A, items og Riots CS i trin på 10 fra Live Client API. HUD’en supplerer CS med brugbare tal fra LHM’s eksisterende OCR; den bruger ikke OCR-nuldata som erstatning for de øvrige stats. Spillerstatistik gemmes ikke i produktionstilstanden eller sendes via metadata-SSE.
 
 ## Importér
 
-1. Download `releases/SharkGamingLigaen-LoL-HUD.zip`. Behold ZIP-filen samlet.
+1. Download [SharkGamingLigaen-LoL-HUD.zip fra HUD-releasen](https://github.com/dualitycsgo1/SharkGamingLigaen/releases/download/HUD/SharkGamingLigaen-LoL-HUD.zip), eller brug filen i Windows-pakkens `HUD`-mappe. Behold ZIP-filen samlet.
 2. I Lexogrine HUD Manager: **HUDs → Add new HUD**, vælg ZIP-filen (eller træk filen ind).
 3. Åbn HUD-indstillingerne. Under **Shark Gaming Ligaen** sættes **Streamserver URL**, fx `http://127.0.0.1:3000` eller jeres VPS-adresse.
 4. Aktivér LHM's indbyggede League of Legends-integration på spil-/observermaskinen. Følg LHM's krav til spilopløsning og synlige scoreboard/objective timers.
@@ -14,7 +14,9 @@
 6. Åbn **Indstillinger → LHM spillerparring** i streamafvikleren. Indtast spillerens in-game navn/Riot ID, hvis det afviger fra det tag, der skal vises. Samme tag bruges automatisk, hvis feltet er tomt.
 7. Start HUD'en fra LHM. Slå scoreboard til i HUD-indstillingerne, når det skal vises.
 
-**Efter opdatering af en eksisterende HUD:** Luk hele LHM, og start programmet igen. LHM 7.1.1 kan beholde de gamle HUD-filer i sin RAM-cache, selvom listen viser det nye versionsnummer. Stop/start af overlayet alene rydder ikke denne cache. Dette er verificeret ved opdateringen fra 1.0.0 til 1.1.0.
+**Opdatér til HUD 1.4.0:** Kør den gamle pakkes `04-Stop-statistik.cmd`, importér den nye `HUD/SharkGamingLigaen-LoL-HUD.zip`, og luk derefter hele LHM. Kør den nye pakkes `02-Start-kamp.cmd`. En gammel statistikservice på port 3000 bliver ellers genbrugt og leverer ikke items til den nye HUD. En manuelt startet `Start-statistik.cmd` stoppes med Ctrl+C i sit vindue. VPS’en skal ikke genstartes.
+
+LHM 7.1.1 kan beholde gamle HUD-filer i sin RAM-cache, selvom listen viser det nye versionsnummer. Stop/start af overlayet alene rydder ikke denne cache. Windows-pakkens startfiler genbruger en kørende LHM-instans og starter HUD’en gennem dens lokale API. Gentagne klik starter ikke endnu en LHM-proces og undgår dermed dobbelte instanser på port 1386/10086. Hvis en port er optaget af et andet program, vises en fejl; programmet stoppes ikke automatisk.
 
 Fra **1.3.2** er lokal spiltelemetri og VPS-metadata uafhængige: et udfald på VPS’en dæmper ikke friske spildata eller skjuler lokale respawntal. Seriescore og blue/red-byt nulstiller heller ikke kendte objective-timere. Nyt game, ny kampopsætning og hop i replayet behandles fortsat som nye tidslinjer.
 
@@ -41,13 +43,13 @@ Spillere matches på identitet og side, aldrig på placeringen i API-listen. Hvi
 
 Fra 1.3.0 fylder topbaren 1120×72 px (tidligere 1400×106), og scoreboardet 1100×300 px (tidligere 1300×400). Padding, logoer og rækkehøjder er reduceret; kills, guld, spillernavne og statistik beholder tydelig skrift. Sidepanelernes bredde er 132 px med uændret højde, så de stadig dækker spillets native paneler.
 
-Fra **1.3.1** er scoreboardet **900×240 px**, centreret helt ved skærmens bund. Det kan stå fremme via Ctrl+Alt+F1, indtil produceren skjuler det igen. Spillernavne og statistik er 16 px, portrætter 28 px; Riot-ID'ets `#tag` udelades kun visuelt, mens den fulde identitet bevares til matching. Divisionsboksen står øverst til højre, lige ved siden af Dragon-timeren med 10 px mellemrum. Begge bokse er 72 px høje og flugter med topbaren. Timerens plads er fast, så divisionsboksen ikke flytter sig, når timeren skjules.
+Fra **1.4.0** er scoreboardet **900×300 px**, centreret helt ved skærmens bund, med en helt uigennemsigtig baggrund. Bredden er bevaret fra 1.3.1; den ekstra højde giver plads til items under hver spiller. Det kan stå fremme via Ctrl+Alt+F1, indtil produceren skjuler det igen. Spillernavne og statistik er 16 px, portrætter 28 px; Riot-ID'ets `#tag` udelades kun visuelt, mens den fulde identitet bevares til matching. Divisionsboksen står øverst til højre, lige ved siden af Dragon-timeren med 10 px mellemrum. Begge bokse er 72 px høje og flugter med topbaren. Timerens plads er fast, så divisionsboksen ikke flytter sig, når timeren skjules.
 
-Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og kills. Under hvert hold vises optagne drake-typer, baron, herald og void grubs. Scoreboardet bruger spejlede holdtabeller med rolleikon, championportræt, level, spillernavn og separate K/D/A/CS-kolonner. Logoet står over minimappet; scoreboardet animeres ind og ud i det centrale bundområde.
+Topbaren viser originale LoL-ikoner, holdenes guld og guldforskel samt tårne og kills. Under hvert hold vises optagne drake-typer, baron, herald og void grubs. Scoreboardet bruger spejlede holdtabeller med rolleikon, championportræt, level, spillernavn og separate K/D/A/CS-kolonner. Under hver spiller vises **seks item-slots og en trinket**, med antal på stakke over én. Slots og billeder genbruges, når spilleren køber eller sælger; en opdatering starter ikke ind-animationen igen. Tomme slots er mørke. Ukendte eller forældede inventory-data vises som **ITEMS —**, så de ikke ligner et tomt inventory. Ukendte item-ID’er får et neutralt spørgsmålstegn. Item-ikoner forbliver tydelige, også når spilleren er død. Scoreboardet animeres ind og ud i det centrale bundområde.
 
 Nye drakes, barons, heralds, grubs og ødelagte tårne udløser en kort markering og en **7-sekunders** holdmeddelelse. Det numeriske `dragonCount`, også 0, afgør drake-antallet, når feltet findes; ikonlisten bruges kun til type, når den stemmer med antallet. Tidligere registrerede antal huskes gennem OCR-udsving, manglende frames og forbindelsesfejl, så samme objective ikke annonceres igen ved et fald efterfulgt af en stigning. Meddelelser afspilles ikke bagud ved opstart, genindlæsning, afbrudt addon-forbindelse, nyt game eller hop i replayet. Et hold viser højst én meddelelse ad gangen, og de to sides animationer har separate faste DOM-containere. Billeder og øvrige DOM-elementer genbruges ved statistikopdateringer for at undgå blink. Reduceret bevægelse i systemindstillingerne respekteres.
 
-Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver under udsendelsen. Riot/CommunityDragon-kilderne står i `assets/objectives/NOTICE.md`.
+Ikonerne følger med ZIP'en og kræver ikke adgang til en ekstern billedserver under udsendelsen. Riot/CommunityDragon-kilderne står i `assets/objectives/NOTICE.md`; item-kilderne står i `assets/items/NOTICE.md`.
 
 ## Objective-timere
 
@@ -75,11 +77,11 @@ Datakilder: [Lexogrines offentlige spillertyper](https://github.com/lexogrine/le
 
 LHM Socket.IO: samme host, standardport **1349**. LoL-addon: samme host, **1350**. Query-parametrene `port` og `addonPort` kan ændre disse. `server` kan sætte streamserverens URL uden HUD-panelet.
 
-**Lokal scoreboard-statistik:** Start **`Start-statistik.cmd`** på spil-/observer-pc'en, eller kør `npm run stats` fra projektroden. Det starter kun den lille statistikservice; controlleren og de øvrige grafiske browserkilder bliver på VPS'en. Servicen kræver Node.js 22.9+, ingen npm-pakker, `.env`, login eller VPS-forbindelse. Behold terminalvinduet åbent under kampen.
+**Lokal scoreboard-statistik:** Brug normalt Windows-pakkens **`02-Start-kamp.cmd`** på spil-/observer-pc'en. Den inkluderede Node-runtime starter statistik i baggrunden. Alternativt kan **`Start-statistik.cmd`** eller `npm run stats` fra projektroden bruges manuelt; her kræves Node.js 22.9+ og et åbent terminalvindue. Servicen kræver ingen npm-pakker, `.env`, login eller VPS-forbindelse. Controlleren og de øvrige grafiske browserkilder bliver på VPS'en.
 
-Den eksisterende HUD læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund, så en ny HUD-import er ikke nødvendig. `/health` viser, om statistikservicen kører. Ved en optaget port kan den startes med `npm run stats -- --port 3001`; sæt derefter **Lokal statistikserver** til `http://127.0.0.1:3001`. Query-parameteren `statsServer` kan også vælge porten. **Streamserver URL** skal fortsat pege på VPS'en. LHM-addon, alle in-game-tal og objektivtimere forbliver lokale.
+HUD’en læser `http://127.0.0.1:3000/api/lol/player-stats` hvert halve sekund. Items kræver både HUD 1.4.0 og statistikservicen fra den nye pakke; pollingfrekvensen er uændret. `/health` viser, om statistikservicen kører. Ved en optaget port kan den startes med `npm run stats -- --port 3001`; sæt derefter **Lokal statistikserver** til `http://127.0.0.1:3001`. Query-parameteren `statsServer` kan også vælge porten. **Streamserver URL** skal fortsat pege på VPS'en. LHM-addon, alle in-game-tal og objektivtimere forbliver lokale.
 
-Adapteren læser kun den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`, som bruger Riots lokale selvsignerede certifikat. Den accepterer ingen eksterne upstream-adresser og leverer kun spilleridentitet, hold, champion, kampur og scores. Endpointet tillader kun loopback-klienter og de tilladte HUD-origins. Data skal være friske og passe til kampuret; spillere matches entydigt på identitet, hold og champion. Manglende, forældede eller tvetydige data vises som **—**, ikke 0. En fejl her blokerer ikke LHM's øvrige grafik eller telemetri.
+Adapteren læser kun den faste `https://127.0.0.1:2999/liveclientdata/allgamedata`, som bruger Riots lokale selvsignerede certifikat. Den accepterer ingen eksterne upstream-adresser og leverer kun spilleridentitet, hold, champion, kampur, scores og normaliserede item-ID’er, slots og antal. Endpointet tillader kun loopback-klienter og de tilladte HUD-origins. Data skal være friske og passe til kampuret; spillere matches entydigt på identitet, hold og champion. Manglende, forældede eller tvetydige data vises som **—**, ikke 0. En fejl her blokerer ikke LHM's øvrige grafik eller telemetri.
 
 Statistikservicen binder kun `127.0.0.1` og afviser fremmed Host, ukendte browser-origins samt alle `X-Forwarded-*`, `Forwarded` og `X-Real-IP`-headers. Kun `http://localhost:1349` og `http://127.0.0.1:1349` tillades som browser-origins, også ved preflight/PNA. Hvis observer-pc'en har en offentlig reverse proxy, skal den blokere `/api/lol/player-stats` eksplicit; en transparent lokal proxy uden headers kan ikke skelnes fra lokale kald. HUD'en skal kontakte statistikservicen direkte på loopback-adressen. Den har ingen indstilling til eksternt bind eller ændret upstream.
 
@@ -87,7 +89,9 @@ Streamserveren på VPS tillader som standard metadata-læsning fra `http://local
 
 ## Datadækning og verificering
 
-Hold-kills, tårne, drakes, barons, heralds, spilur, champion og level følger felterne i Lexogrines offentlige LoL-template. Spilleres K/D/A og CS hentes fra Riots originale scores via den lokale adapter. Tårne beregnes efter template-konventionen, hvor ødelagte tårne registreres under den ejende side.
+Hold-kills, tårne, drakes, barons, heralds, spilur, champion og level følger felterne i Lexogrines offentlige LoL-template. Spilleres K/D/A, items og CS-grundtal hentes fra Riot via den lokale adapter. Tårne beregnes efter template-konventionen, hvor ødelagte tårne registreres under den ejende side.
+
+**CS pr. 1:** Riots Live Client leverer CS afrundet ned til nærmeste 10. Når spillets native scoreboard er synligt, kan LHM’s eksisterende OCR levere et mere præcist tal. HUD’en bruger kun en brugbar aflæsning fra frisk LHM-telemetri, som ligger i samme interval på 10 som det friske Riot-tal. Ellers vises Riot-tallet. LHM leverer ikke et tidsstempel per OCR-tal, så et tal kan stå stille frem til næste aflæsning. Der startes ingen ekstra OCR-proces, og hverken LHM’s eller statistikservicens polling øges. At vise vores HUD-scoreboard alene gør ikke spillets native scoreboard synligt for aflæsning.
 
 HUD'en understøtter et numerisk `statistics.blue.gold` / `statistics.red.gold`. Felterne og deres visning er verificeret med LoL-observeren i LHM 7.1.1. Hvis et felt mangler, vises `—`; der estimeres ikke guld. Grubs vises kun, når addon leverer det understøttede felt. Dette er ikke dokumenteret feature-paritet med Sapphire/Premium.
 

@@ -33,7 +33,7 @@ pdfmetrics.registerFontFamily('Bold',normal='Bold',bold='Bold',italic='Italic',b
 c=canvas.Canvas(str(OUT),pagesize=A4,pageCompression=1)
 c.setTitle('Shark Gaming Ligaen - guide til controller, LHM, OBS og Chrome-bridge')
 c.setAuthor('Shark Gaming Ligaen')
-c.setSubject('Dansk guide til Windows-casterpakke 1.0 og HUD 1.3.2. 5. december 2026.')
+c.setSubject('Dansk guide til Windows-casterpakke 1.1 og HUD 1.4.0. 7. december 2026.')
 c.setKeywords('Shark Gaming Ligaen, LHM, OBS, Chrome, Draft Bridge, producer, guide')
 PAGE=0; checks=[]
 
@@ -54,7 +54,7 @@ def footer():
     if not PAGE:return
     c.setFillColor(MUTED);c.setFont('Body',8)
     c.drawString(M,28,'SHARK GAMING LIGAEN  /  PRODUKTIONSGUIDE')
-    c.drawRightString(W-M,28,f'{PAGE:02d} / 14  ·  05.12.2026')
+    c.drawRightString(W-M,28,f'{PAGE:02d} / 14  ·  07.12.2026')
 
 def page(title,sub='',section='GUIDE'):
     global PAGE
@@ -139,9 +139,9 @@ c.drawImage(str(ROOT/'public/assets/Shark-Gaming-Logo-600px.png'),M,H-104,width=
 text('SHARK GAMING LIGAEN',M,H-136,CW,11.5,color=CYAN,font='Bold')
 text('Én pakke.<br/>Klar til kamp.',M,H-168,CW,41,44,color=WHITE,font='Bold')
 text('Pak ud. Klargør én gang.<br/>Start derefter med 02-Start-kamp.cmd.',M,H-270,CW,15,20,color=colors.HexColor('#BFCFE7'))
-text('WINDOWS-PAKKE 1.0  ·  HUD 1.3.2  ·  TIL CASTERE OG PRODUCERE',M,H-327,CW,9.1,color=CYAN,font='Bold')
+text('WINDOWS-PAKKE 1.1  ·  HUD 1.4.0  ·  TIL CASTERE OG PRODUCERE',M,H-327,CW,9.1,color=CYAN,font='Bold')
 photo('hud-native.jpg',M,H-355,CW,border=False)
-text('HUD-illustration med fiktive spillere og testtal.',M,190,CW,8.2,10,color=MUTED)
+text('HUD-illustration med testdata. Scoreboardet viser nu spillernes items.',M,190,CW,8.2,10,color=MUTED)
 text('Find det, du skal bruge',M,175,CW,15,font='Bold')
 for x,title,body in [(M,'KOM I GANG','Systemet og opstart · s. 2-4<br/>Kampopsætning · s. 5'),(M+176,'DRAFT OG GRAFIK','Chrome-bridge · s. 6-8<br/>OBS og afvikling · s. 9-10'),(M+352,'UNDER KAMPEN','Serie og timere · s. 11-12<br/>Fejlfinding og drift · s. 13-14')]:
     text(title,x,139,160,9,color=BLUE,font='Bold')
@@ -152,7 +152,7 @@ y=page('Sådan hænger systemet sammen','Observer-pc’en er den computer, hvor 
 y=note('<b>To adresser, to opgaver:</b><br/>'+VPS+' = fælles controller og grafik.<br/>http://127.0.0.1:3000 = statistik på din egen observer-pc.',y)
 top=y; gap=18; bw=(CW-gap)/2
 card('VPS - fælles produktion','Kampvalg fra Sheets, hold og logoer, blue/red, serieformat, seriescore og de fire OBS-browserkilder.<br/><br/><b>Controlleren åbnes i browseren.</b>',M,top,bw,155)
-card('Observer-pc - live spil','League + LHM + statistikdelen.<br/><br/><b>02-Start-kamp.cmd</b> starter statistik i baggrunden og åbner LHM. LHM leverer spilur og timere; statistikdelen leverer KDA/CS.',M+bw+gap,top,bw,155,CYAN)
+card('Observer-pc - live spil','League + LHM + statistikdelen.<br/><br/><b>02-Start-kamp.cmd</b> starter statistik i baggrunden og åbner LHM. LHM leverer spilur og timere; statistikdelen leverer KDA, CS og items.',M+bw+gap,top,bw,155,CYAN)
 arrow(M+bw,top-103,M+bw+gap,top-103)
 y=top-172
 y=text('Pilen viser hold- og seriemetadata fra VPS til LHM. De levende spiltal bliver på observer-pc’en.',M,y,CW,9.6,13,color=MUTED,after=15)
@@ -173,7 +173,7 @@ y=page('Start her: én download','Du skal ikke installere Node eller skrive term
 y=step(1,'Hent den samlede Windows-pakke','Åbn releasen, og hent <b>SharkGamingLigaen-Casterpakke-Windows.zip</b>. Brug <b>Udpak alle</b>, og behold mappen et fast sted. Kør filerne fra den udpakkede mappe.',y)
 y=link('Åbn release og downloads',REL,y,x=M+34,width=CW-34)
 y=step(2,'Første gang: dobbeltklik 01-Foerste-gang.cmd','Filen åbner START-HER, Chrome-udvidelser og LHM, hvis det er installeret. Følg LHM-trinnene på side 4 og Chrome-trinnene på side 6-7. De godkendelser udfører du selv én gang.',y)
-y=step(3,'Hver kamp: dobbeltklik 02-Start-kamp.cmd','Gør det på pc’en med League. Statistik starter i baggrunden, og LHM samt controlleren åbnes. Åbn kampen/replayet, og start HUD’en i LHM, hvis den ikke allerede vises. Vælg kampen i controlleren (s. 5).',y)
+y=step(3,'Hver kamp: dobbeltklik 02-Start-kamp.cmd','Gør det på pc’en med League. Statistik starter i baggrunden, og controlleren åbnes. LHM startes eller genbruges. Pakken forsøger at starte den importerede Shark-HUD; start den selv i LHM, hvis den ikke vises. Vælg kampen i controlleren (s. 5).',y)
 y=h2('De fire filer i pakkens mappe',y)
 y=table([['01-Foerste-gang.cmd','Engangsopsætning og guide.'],['02-Start-kamp.cmd','Daglig start på observer-pc’en.'],['03-Aabn-controller.cmd','Kun controller - fx på producerens pc.'],['04-Stop-statistik.cmd','Stop pakkens statistik efter udsendelsen.']],[208,CW-208],y,headers=['Dobbeltklik på','Det gør filen'],size=10)
 y=note('<b>Hvad følger med?</b> HUD-ZIP, Chrome-bridge, lokal statistik, Node-runtime og denne guide. Behold filerne og undermapperne samlet. Der kræves ingen separat statistik-ZIP.',y)
@@ -182,7 +182,7 @@ text('<b>Forudsætninger:</b> Windows 10/11 x64, League, LHM og Google Chrome. O
 # 04 / LHM
 y=page('Første gang: klargør LHM','Gør dette på samme pc som League. 02-Start-kamp.cmd tager derefter sig af statistikdelen.','03 / Observer-pc')
 y=step(1,'Importér og vælg standard-HUD’en','Log ind i LHM, og vælg <b>League of Legends</b>. Under <b>HUDs → Add new HUD</b> vælges pakkens <b>HUD/SharkGamingLigaen-LoL-HUD.zip</b>. Lad denne indre ZIP være samlet.',y)
-y=step(2,'Sæt League op til LHM','Aktivér League-integrationen. Kør spillet i <b>1920×1080 og Borderless</b>. Hold spillets <b>Score Display</b> og <b>Objective/Neutral Timers</b> synlige, så LHM kan aflæse dem.',y)
+y=step(2,'Sæt League op til LHM','Aktivér League-integrationen. Kør spillet i <b>1920×1080 og Borderless</b>. Hold spillets <b>Score Display</b> synligt for CS-aflæsning og <b>Objective/Neutral Timers</b> synlige for objective-timere. Det gælder spillets egne felter under overlayet.',y)
 y=step(3,'Sæt adresserne i HUD-indstillingerne','Åbn indstillingerne for Shark Gaming Ligaen-HUD’en. Brug forskellige adresser til metadata og lokal statistik:',y)
 panelH=148;c.setFillColor(NAVY);c.roundRect(M,y-panelH,CW,panelH,8,fill=1,stroke=0)
 for title,value,py in [('Streamserver URL',VPS,y-14),('Lokal statistikserver','http://127.0.0.1:3000',y-80)]:
@@ -190,8 +190,8 @@ for title,value,py in [('Streamserver URL',VPS,y-14),('Lokal statistikserver','h
     c.setFillColor(colors.HexColor('#17263D'));c.roundRect(M+16,py-45,CW-32,29,4,fill=1,stroke=0)
     text(value,M+26,py-24,CW-52,11,color=WHITE,font='Mono')
 y-=panelH+8;y=text('Skematisk gengivelse af de to adressefelter i LHM.',M,y,CW,8.3,color=MUTED,after=14)
-y=step(4,'Prøv en kamp','Dobbeltklik på <b>02-Start-kamp.cmd</b>. Statistik kører i baggrunden, også når startvinduet lukkes. Start HUD’en i LHM og League-kampen/replayet. Kontrollér kampur og alle 10 spilleres KDA/CS.',y)
-y=note('<b>Ved opdatering:</b> Importér den nye HUD-ZIP. Luk derefter hele LHM, og start igen. Hvis den gamle pakke kører statistik, stoppes den med dens <b>04-Stop-statistik.cmd</b>, før den nye pakke startes.',y)
+y=step(4,'Prøv en kamp','Dobbeltklik på <b>02-Start-kamp.cmd</b>. Statistik kører i baggrunden, også når startvinduet lukkes. Start HUD’en i LHM, hvis den ikke vises. Kontrollér kampur og alle 10 spilleres KDA, CS og items i en aktiv kamp.',y)
+y=note('<b>Opdatér både pakke og HUD:</b><br/>1. Kør <b>04-Stop-statistik.cmd</b> fra den gamle pakke.<br/>2. Pak den nye pakke ud, og importér dens HUD-ZIP i LHM.<br/>3. Luk hele LHM, og kør <b>02-Start-kamp.cmd</b> fra den nye pakke.<br/>VPS’en skal ikke genstartes for denne opdatering.',y)
 y=h2('Hvis navnene fra Sheetet ikke matcher spillerne',y)
 text('Vælg <b>Forbindelse & OBS → Spillerparring til LHM</b> i controlleren. Indtast det fulde in-game navn/Riot ID, og tryk <b>Gem spillerparring</b>. Par kun spillere til det rigtige hold. HUD’en kan visuelt udelade #tag, men den fulde identitet bruges til matching.',M,y,CW,10.5)
 
@@ -304,28 +304,29 @@ y=photo('countdown.jpg',M,y,CW,crop=(250,320,965,202),caption='Betjeningen finde
 y=text('Skriv fx <b>05:00</b> → <b>Anvend tid</b> → <b>Start</b>. <b>Pause</b> holder tiden. <b>Nulstil</b> gendanner senest anvendte varighed og sætter uret på pause. Anvend tid bevarer Kører/Pause. Alt virker straks uden TAKE; grafikskift, skjul/vis og genstart nulstiller ikke uret.',M,y,CW,10.2,13.6,after=13)
 y=h2('Brug venstre Ctrl + venstre Alt',y)
 y=table([['F1','Vis/skjul scoreboard','F4','Vis/skjul spillerpaneler'],['F2','Vis/skjul draft','F5','Vis/skjul partnerlogoer'],['F3','Vis/skjul hele HUD’en','F6','Vis/skjul objective-timere']],[35,220,35,CW-290],y,size=9.6)
-text('HUD’en skal være startet. Standard-HUD’en kan skifte alle visninger; draft-/scoreboard-varianter fastholder deres egen visning. Genveje ændrer den aktive visning, mens checkboksene viser de gemte startværdier. Spell-ikoner viser valgte spells - ikke resterende cooldowns.',M,y,CW,9.7,13)
+y=text('HUD’en skal være startet. Standard-HUD’en kan skifte alle visninger; draft-/scoreboard-varianter fastholder deres egen visning. Genveje ændrer den aktive visning, mens checkboksene viser de gemte startværdier. Spell-ikoner viser valgte spells - ikke resterende cooldowns.',M,y,CW,9.7,13,after=12)
+y=h2('Scoreboard: items og CS',y)
+text('Hver spiller har <b>6 itemfelter og et separat trinketfelt</b>. Scoreboardets baggrund er helt uigennemsigtig. <b>CS kan følge hvert point</b>, når spillets Score Display er synligt, og LHM aflæser det. Ellers bruges Riot-data, som kan være afrundet til nærmeste 10. Der køres ingen ekstra billedaflæsning eller hyppigere datahentning.',M,y,CW,9.7,13)
 
 # 13 / Troubleshooting
 y=page('Fejlfinding - start ved den rigtige kilde','Ændr én ting ad gangen. Kontrollér resultatet i HUD eller Program efter hvert trin.','12 / Når noget mangler')
+y=photo('hud-native.jpg',M,y,CW,crop=(510,780,900,300),caption='Testdata: seks itemfelter og trinket per spiller. Tomme felter er ledige pladser; ITEMS — betyder, at inventory-data mangler.')
 rows=[
- ['HUD’en er helt væk','Start HUD’en i LHM. Kontrollér <b>Skjul HUD</b> / Ctrl+Alt+F3. Kontrollér VPS-adressen og en gennemført Setup. Efter opdatering: luk hele LHM og start igen.'],
- ['KDA/CS viser “—”','Dobbeltklik <b>02-Start-kamp.cmd</b> på League-pc’en. Kontrollér aktiv kamp og <b>Lokal statistikserver</b>. Startvinduet kan lukkes; statistik fortsætter i baggrunden.'],
- ['Port 3000 er optaget','En allerede kørende statistikdel genbruges. En anden server på porten skal lukkes separat. En gammel pakke stoppes med dens <b>04-Stop-statistik.cmd</b>; start derefter den nye pakke.'],
- ['Objective-timer mangler','Den kan være udløbet, eller LHM kan mangle data. Kontrollér Ctrl+Alt+F6, Neutral Timers og synligt aflæsningsområde. HUD’en viser kun gyldige fremtidige tider.'],
- ['Udvidelsen er ikke tilkoblet','Brug samme Chrome-profil. Kontrollér Shark-server og <b>Giv kontrolpanelet adgang til automatisk Setup</b>. Klik derefter <b>Brug Chrome-bridge</b>.'],
- ['Bridge har ingen nye data','Hold korrekt Drafter-fane åben, og kontrollér room samt <b>?game=N</b>. Efter nyt game skal det opdaterede link åbnes. Undgå at Chrome lægger fanen i dvale.'],
- ['Forkerte hold eller score','Kontrollér aktiv kamp, Aktuelt game og Blue/Red i controlleren. HUD’en opdateres straks. Studio-program beholder den tidligere grafik indtil TAKE.'],
- ['OBS viser gammel grafik','Se på <b>Program</b>, ikke kun Preview. Tryk TAKE på den rigtige kanal. Kontrollér OBS-scenen og program-URL’en uden <b>?bus=preview</b>.'],
- ['VPS eller login fejler','Genindlæs og log ind igen. Kontrollér netforbindelsen og VPS-adressen. Friske lokale spildata fortsætter med sidst modtagne holdmetadata, men nye controllerændringer kræver forbindelse.']
+ ['KDA eller items mangler','Kør den nye <b>02-Start-kamp.cmd</b> på League-pc’en. Kontrollér aktiv kamp, lokal statistikadresse og ny HUD. Opdatér begge dele som på side 4.'],
+ ['CS springer med 10','Riot-data kan være afrundet. Lad spillets <b>Score Display</b> være synligt, så LHM kan aflæse CS. Visning per point kræver en gyldig LHM-aflæsning.'],
+ ['LHM: port 1386 / 10086','Luk alle LHM-vinduer normalt én gang. Start med den nye <b>02-Start-kamp.cmd</b>. Den åbner ikke en ekstra LHM-proces. Er porten stadig optaget, kontakt administratoren.'],
+ ['Port 3000 er optaget','Statistik genbruges, hvis den allerede kører. Ved gammel pakke: kør dens <b>04-Stop-statistik.cmd</b>, og start den nye pakke. Andre servere lukkes separat.'],
+ ['HUD eller timer mangler','Kontrollér Ctrl+Alt+F3/F6, aktiv Setup og VPS-adresse. Timere kræver synlige <b>Neutral Timers</b>; udløbne eller ukendte tider skjules.'],
+ ['Draft er ikke opdateret','Kontrollér Chrome-profil og servertilladelse (s. 7). Klik <b>Brug Chrome-bridge</b>, åbn korrekt game-link, og hold Drafter-fanen vågen (s. 8).'],
+ ['Hold, score eller OBS er forkert','Kontrollér kamp, game og Blue/Red. Se på <b>Program</b>, tryk TAKE på rette kanal, og kontrollér OBS-scenen samt URL’en uden <b>?bus=preview</b>.']
 ]
-y=table(rows,[124,CW-124],y,headers=['Symptom','Prøv dette'],size=9.7)
-note('<b>Startfilen melder fejl?</b> Pak hele ZIP’en ud, og behold alle undermapper. Runtime skal ligge i <b>runtime</b>. Gem fejlteksten og logfilerne i <b>.state</b> til administratoren. Genstart ikke VPS’en for at løse manglende lokale KDA/CS.',y,tone='amber')
+y=table(rows,[124,CW-124],y,headers=['Symptom','Prøv dette'],size=9.2)
+note('<b>Stadig fejl?</b> Behold hele pakken samlet. Gem fejltekst og <b>.state</b>-logs til administratoren. Ved loginfejl: genindlæs og log ind igen. Genstart ikke VPS’en for lokale KDA-, CS- eller itemproblemer.',y,tone='amber')
 
 # 14 / Operations and references
 y=page('Kampdag, afslutning og administrator','En kort tjekliste til den, der overtager produktionen.','13 / Drift og opslag')
 y=h2('Kampdag - når installationen er på plads',y)
-for s in ['Åbn League/replay. Dobbeltklik <b>02-Start-kamp.cmd</b> på observer-pc’en.','Start HUD’en i LHM, hvis den ikke allerede vises. Log ind i controlleren.','Kontrollér kamp, format, game, Blue/Red og seriescore.','I Studio: <b>Brug Chrome-bridge → Åbn draft i ny fane</b>. Kontrollér picks/bans.','Kontrollér kampur, alle 10 spilleres KDA/CS, OBS-program og lyd/video.']:
+for s in ['Åbn League/replay. Dobbeltklik <b>02-Start-kamp.cmd</b> på observer-pc’en.','Start HUD’en i LHM, hvis den ikke allerede vises. Log ind i controlleren.','Kontrollér kamp, format, game, Blue/Red og seriescore.','I Studio: <b>Brug Chrome-bridge → Åbn draft i ny fane</b>. Kontrollér picks/bans.','Kontrollér kampur, KDA, CS og items for alle 10 spillere samt OBS og lyd/video.']:
     y=bullet(s,y)
 y=h2('Efter udsendelsen',y-4)
 y=text('Stop udsendelsen i OBS. Dobbeltklik <b>04-Stop-statistik.cmd</b>. Luk Drafter, LHM og League efter behov, og log ud af controlleren. Stopfilen stopper kun den statistikdel, som pakken selv har startet. <b>VPS-servicen bliver kørende.</b>',M,y,CW,10.4,14,after=14)
@@ -335,7 +336,7 @@ y=note('Den installerede VPS-service hedder <b>shark-liga.service</b> og kører 
 y=h2('Links og versionsgrundlag',y)
 links=[('Controller',VPS),('Samlet Windows-pakke og seneste release',REL),('Hent LHM fra den officielle side','https://lhm.gg/'),('Hent Google Chrome','https://www.google.com/chrome/'),('Repository og teknisk driftsvejledning',REPO),('LHM: import og LoL-konfiguration','https://guide.lhm.gg/docs/lhm-basics/games-configurations/league-of-legends/'),('Chrome: indlæs en udpakket udvidelse','https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world'),('Chrome: hold vigtige faner aktive','https://support.google.com/chrome/answer/12929150')]
 for label,url in links:y=link(label,url,y)
-text('Udarbejdet 5. december 2026 til Windows-pakke 1.0 og HUD 1.3.2. Controllerbilleder er fra den aktuelle installation. HUD-eksemplet bruger fiktive spillere og testdata; popup-billedet illustrerer udvidelsens faktiske layout. Browsertekst kan variere med sprog og version. Releasen angiver kildekodens commit.',M,y,CW,8.5,11.4,color=MUTED)
+text('Opdateret 7. december 2026 til Windows-pakke 1.1 og HUD 1.4.0. Controllerbilleder er fra installationen. HUD-eksemplet bruger testdata; popup-billedet illustrerer udvidelsens faktiske layout. Browsertekst kan variere med sprog og version. Releasen angiver kildekodens commit.',M,y,CW,8.5,11.4,color=MUTED)
 
 footer();c.save()
 assert PAGE==14,PAGE

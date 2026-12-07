@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync,unlinkSync,existsSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
 import {tmpdir} from 'node:os';
-import {nodeRuntime,kitFolder,casterPackageFiles,readBoundedBody,verifyNodeArchive,loadNodeRuntime,collectCasterSources,createCasterKitArchive,buildCasterKit} from '../scripts/build-caster-kit.mjs';
+import {nodeRuntime,kitVersion,kitFolder,casterPackageFiles,readBoundedBody,verifyNodeArchive,loadNodeRuntime,collectCasterSources,createCasterKitArchive,buildCasterKit} from '../scripts/build-caster-kit.mjs';
 
 const {zipSync,unzipSync}=createRequire(new URL('../lhm/package.json',import.meta.url))('fflate');
 const bytes=text=>new TextEncoder().encode(text),hash=content=>createHash('sha256').update(content).digest('hex');
@@ -34,7 +34,7 @@ test('Caster ZIP contains exactly the launcher, HUD, bridge, helper, PDF and por
  assert.deepEqual(Object.keys(entries).sort(),expected);
  assert.ok(Object.values(entries).every(content=>!Buffer.from(content).includes('PRIVATE-WORKSPACE-CONTENT')));
  const metadata=JSON.parse(Buffer.from(entries[kitFolder+'/package.json']).toString());
- assert.equal(metadata.type,'module');assert.equal(metadata.version,'1.0.0');assert.equal(metadata.dependencies,undefined);assert.equal(metadata.devDependencies,undefined);
+ assert.equal(metadata.type,'module');assert.equal(metadata.version,kitVersion);assert.equal(metadata.dependencies,undefined);assert.equal(metadata.devDependencies,undefined);
  assert.ok(Buffer.from(entries[kitFolder+'/Guide.pdf']).toString().startsWith('%PDF-'));
  assert.deepEqual(entries[kitFolder+'/HUD/SharkGamingLigaen-LoL-HUD.zip'],sources.files['HUD/SharkGamingLigaen-LoL-HUD.zip']);
  assert.equal(Object.keys(entries).some(name=>name.includes('node_modules')||name.includes('Start-Shark')),false);

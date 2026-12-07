@@ -10,7 +10,7 @@ for(const name of ['index.html','hud.json','panel.json','keybinds.json','hud.css
 mkdirSync(resolve(out,'assets/roles'),{recursive:true});
 for(const [source,target]of [['liga-white.svg','assets/liga-white.svg'],['Shark-Gaming-Logo-600px.png','assets/shark.png'],['Shark-Gaming-Logo-300px.png','thumb.png'],['shark-cvi-clean.png','assets/background.png']])copyFileSync(resolve(root,'../public/assets',source),resolve(out,target));
 for(const name of readdirSync(resolve(root,'../public/assets/roles')))copyFileSync(resolve(root,'../public/assets/roles',name),resolve(out,'assets/roles',name));
-for(const group of ['objectives','spells','partners']){
+for(const group of ['objectives','spells','partners','items']){
  mkdirSync(resolve(out,'assets',group),{recursive:true});
  for(const name of readdirSync(resolve(root,'hud/assets',group)))copyFileSync(resolve(root,'hud/assets',group,name),resolve(out,'assets',group,name));
 }

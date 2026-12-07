@@ -8,7 +8,7 @@ import {createLolBridge} from '../lib/lol-http.js';
 
 const source=()=>({gameData:{gameTime:1350.5,mapName:'Map11'},activePlayer:{privateField:'excluded'},events:{Events:[{EventName:'ChampionKill'}]},allPlayers:[{
  riotId:'Player#EUW',riotIdGameName:'Player',riotIdTagLine:'EUW',summonerName:'Player#EUW',championName:'Ahri',team:'ORDER',
- scores:{kills:7,deaths:2,assists:9,creepScore:153,wardScore:4,extra:'excluded'},items:[{itemID:1001}],extra:'excluded'
+ scores:{kills:7,deaths:2,assists:9,creepScore:153,wardScore:4,extra:'excluded'},items:[{itemID:1001,slot:0,count:1,displayName:'Boots',rawDescription:'excluded'}],extra:'excluded'
 }]});
 
 function transport({status=200,headers={},body=JSON.stringify(source()),error,stall=false,timeoutEvent=false}={}){
@@ -31,8 +31,43 @@ test('Actual Riot scores and identities are preserved in a stripped payload',asy
  const read=createLiveClientStatsGetter({fetchData:async()=>source(),now:()=>12345});
  assert.deepEqual(await read(),{schema:1,gameTime:1350.5,receivedAt:12345,players:[{
   riotId:'Player#EUW',riotIdGameName:'Player',riotIdTagLine:'EUW',summonerName:'Player#EUW',championName:'Ahri',team:'ORDER',
-  scores:{kills:7,deaths:2,assists:9,creepScore:153,wardScore:4}
+  scores:{kills:7,deaths:2,assists:9,creepScore:153,wardScore:4},items:[{itemID:1001,slot:0,count:1},null,null,null,null,null,null]
  }]});
+});
+
+test('Inventory preserves slot order, stacks and the trinket while stripping item metadata',async()=>{
+ const data=source();data.allPlayers[0].items=[
+  {itemID:3340,slot:6,count:0,displayName:'Ward',canUse:true,price:0},
+  {itemID:2003,slot:2,count:3,rawDescription:'excluded',icon:'https://untrusted.example/item.png'},
+  {itemID:1001,slot:0,count:1}
+ ];
+ const result=(await createLiveClientStatsGetter({fetchData:async()=>data})()).players[0];
+ assert.deepEqual(result.items,[{itemID:1001,slot:0,count:1},null,{itemID:2003,slot:2,count:3},null,null,null,{itemID:3340,slot:6,count:0}]);
+ assert.doesNotMatch(JSON.stringify(result.items),/displayName|canUse|price|rawDescription|https:/);
+ assert.equal(result.scores.creepScore,153);
+});
+
+test('Empty inventory is distinct from missing, malformed or duplicate inventory slots',async()=>{
+ const data=source(),item={itemID:1001,slot:0,count:1};
+ const read=items=>{data.allPlayers[0].items=items;return createLiveClientStatsGetter({fetchData:async()=>data})().then(value=>value.players[0]);};
+ assert.deepEqual((await read([])).items,Array(7).fill(null));
+ const invalid=[undefined,null,{},Array(8).fill(item),[null],[item,{...item,itemID:2003}],
+  ...[-1,7,0.5,'0',null].map(slot=>[{...item,slot}]),
+  ...[0,-1,1.5,'1001',Infinity,2147483648].map(itemID=>[{...item,itemID}]),
+  ...[-1,1.5,'1',Infinity,65536,undefined].map(count=>[{...item,count}])];
+ for(const items of invalid){const player=await read(items);assert.equal(player.items,null);assert.equal(player.scores.kills,7);}
+});
+
+test('Purchases, sales and replay inventory changes replace the full prior inventory after refresh',async()=>{
+ let time=1000;const data=source();
+ const read=createLiveClientStatsGetter({now:()=>time,fetchData:async()=>data});
+ assert.equal((await read()).players[0].items[0].itemID,1001);
+ time+=250;data.allPlayers[0].items=[{itemID:3006,slot:4,count:1},{itemID:3364,slot:6,count:1}];
+ assert.deepEqual((await read()).players[0].items,[null,null,null,null,{itemID:3006,slot:4,count:1},null,{itemID:3364,slot:6,count:1}]);
+ time+=250;data.allPlayers[0].items=[];
+ assert.deepEqual((await read()).players[0].items,Array(7).fill(null));
+ time+=250;data.gameData.gameTime=200;data.allPlayers[0].items=[{itemID:2003,slot:1,count:2}];
+ assert.equal((await read()).players[0].items[1].itemID,2003);
 });
 
 test('Only nonnegative integer stats are usable, and missing stats remain null',async()=>{

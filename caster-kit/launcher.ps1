@@ -175,25 +175,82 @@ function Get-CasterHudDirectory {
     return $null
 }
 
+function Get-CasterLhmProcess([string]$Executable) {
+    $name = [IO.Path]::GetFileNameWithoutExtension($Executable)
+    foreach ($candidate in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
+        try { if ($candidate.Path -ieq $Executable -and -not $candidate.HasExited) { return $candidate } } catch {}
+    }
+    return $null
+}
+
+function Start-CasterLhmHud([string]$Directory) {
+    # LHM 7.2.1 exposes this same start route to its own UI. It opens the HUD
+    # inside the existing app; launching another EXE can bind addons too early.
+    if ($Directory -notmatch '^[A-Za-z0-9][A-Za-z0-9._ -]{0,159}$') { return $false }
+    $response = $null
+    try {
+        $url = 'http://127.0.0.1:1349/api/huds/' + [Uri]::EscapeDataString($Directory) + '/start'
+        $request = [Net.HttpWebRequest]::Create($url)
+        $request.Proxy = $null
+        $request.Method = 'POST'
+        $request.AllowAutoRedirect = $false
+        $request.Timeout = 1500
+        $request.ReadWriteTimeout = 1500
+        $request.ContentLength = 0
+        $response = $request.GetResponse()
+        return ([int]$response.StatusCode -eq 200)
+    } catch { return $false } finally { if ($response) { $response.Dispose() } }
+}
+
 function Open-CasterLhm([switch]$StartHud) {
     $executable = Join-Path $env:LOCALAPPDATA 'Programs\hud-manager\Lexogrine HUD Manager.exe'
     if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
         Write-Host 'LHM er ikke installeret paa standardstien. Installer/aabn LHM som vist i START-HER og guiden.'
         return
     }
-    Start-Process -FilePath $executable | Out-Null
-    if ($StartHud) {
-        for ($attempt = 0; $attempt -lt 5; $attempt++) {
-            $directory = Get-CasterHudDirectory
-            if ($directory) {
-                Start-Process -FilePath $executable -ArgumentList (Join-CasterArguments @('--hud=' + $directory)) | Out-Null
-                Write-Host 'LHM har faaet besked om at starte den allerede importerede Shark-HUD. Kontroller overlayet i spillet.'
-                return
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $digest = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($executable.ToLowerInvariant()))).Replace('-', '') } finally { $hash.Dispose() }
+    # All extracted kit copies share this per-user LHM launch lock. A second
+    # click must wait until the first has created its process, even before API readiness.
+    $mutex = New-Object Threading.Mutex($false, ('Local\SharkLigaLhm-' + $digest))
+    $locked = $false
+    try {
+        try { $locked = $mutex.WaitOne(15000) } catch [Threading.AbandonedMutexException] { $locked = $true }
+        if (-not $locked) { Write-Host 'LHM er ved at starte fra et andet klik. Vent paa programmet; start ikke flere kopier.'; return }
+        $existing = Get-CasterLhmProcess $executable
+        if ($existing) {
+            Write-Host 'LHM koerer allerede. Den eksisterende instans bruges.'
+        } else {
+            foreach ($port in @(1349, 1386, 10086)) {
+                if (Test-CasterPort $port) {
+                    Write-Host "LHM-port $port er allerede i brug. Der startes ikke en ekstra LHM-instans. Aabn den eksisterende LHM, eller luk den normalt og proev igen. Ingen processer er stoppet."
+                    return
+                }
             }
-            Start-Sleep -Milliseconds 300
+            # Use LHM's own folder for its relative companion/replay paths.
+            Start-Process -FilePath $executable -WorkingDirectory (Split-Path -Parent $executable) -PassThru | Out-Null
+            Write-Host 'LHM startes. Der aabnes kun en programinstans.'
         }
+        if ($StartHud) {
+            for ($attempt = 0; $attempt -lt 12; $attempt++) {
+                $directory = Get-CasterHudDirectory
+                if ($directory) {
+                    if (Start-CasterLhmHud $directory) {
+                        Write-Host 'Shark-HUD er startet gennem den eksisterende LHM. Kontroller overlayet i spillet.'
+                    } else {
+                        # The route also returns 404 when this HUD is already open.
+                        Write-Host 'LHM er aaben. Hvis Shark-HUD ikke allerede vises, start den manuelt i LHM.'
+                    }
+                    return
+                }
+                if ($attempt -lt 11) { Start-Sleep -Milliseconds 300 }
+            }
+        }
+        Write-Host 'I LHM: log ind, vaelg League of Legends, importer HUD\SharkGamingLigaen-LoL-HUD.zip og start HUD manuelt. Ved opdatering: luk hele LHM efter import og aabn det igen.'
+    } finally {
+        if ($locked) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
     }
-    Write-Host 'I LHM: log ind, vaelg League of Legends, importer HUD\SharkGamingLigaen-LoL-HUD.zip og start HUD manuelt. Ved opdatering: luk hele LHM efter import og aabn det igen.'
 }
 
 function Invoke-CasterAction([string]$SelectedAction, [string]$Root) {

@@ -6,7 +6,7 @@ import {createLocalStatsHandler,createLocalStatsServer} from '../lib/local-stats
 import {createLiveClientStatsGetter} from '../lib/live-client-stats.js';
 import {statsPort,startStatsServer} from '../scripts/stats-server.mjs';
 
-const source=()=>({gameData:{gameTime:300},allPlayers:[{riotId:'Player#EUW',championName:'Ahri',team:'ORDER',scores:{kills:2,deaths:1,assists:3,creepScore:42},items:[{private:'excluded'}]}],activePlayer:{private:'excluded'}});
+const source=()=>({gameData:{gameTime:300},allPlayers:[{riotId:'Player#EUW',championName:'Ahri',team:'ORDER',scores:{kills:2,deaths:1,assists:3,creepScore:42},items:[{itemID:1001,slot:0,count:1,private:'excluded'}]}],activePlayer:{private:'excluded'}});
 async function fixture(fn,readStats=createLiveClientStatsGetter({fetchData:async()=>source()})){
  const server=createLocalStatsServer({readStats});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -25,7 +25,8 @@ test('Standalone service returns only filtered live stats and safe health, witho
  assert.equal(server.address().address,'127.0.0.1');
  const response=await fetch(origin+'/api/lol/player-stats',{headers:{Origin:'http://localhost:1349'}}),data=await response.json();
  assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),'http://localhost:1349');assert.equal(response.headers.get('cache-control'),'no-store');
- assert.equal(data.schema,1);assert.equal(data.gameTime,300);assert.equal(data.players[0].scores.creepScore,42);assert.equal(data.players[0].scores.kills,2);assert.doesNotMatch(JSON.stringify(data),/private|activePlayer|items/);
+ assert.equal(data.schema,1);assert.equal(data.gameTime,300);assert.equal(data.players[0].scores.creepScore,42);assert.equal(data.players[0].scores.kills,2);assert.doesNotMatch(JSON.stringify(data),/private|activePlayer/);
+ assert.deepEqual(data.players[0].items,[{itemID:1001,slot:0,count:1},null,null,null,null,null,null]);
  assert.deepEqual(await(await fetch(origin+'/health')).json(),{service:'shark-liga-statistik',status:'ok'});
  for(const path of ['/','/index.html','/.env','/api/state','/api/events','/api/auth/session','/api/lol/state','/api/lol/events','/api/lol/player-stats?url=https://example.com'])assert.equal((await fetch(origin+path)).status,404,path);
  assert.equal((await fetch(origin+'/api/lol/player-stats',{method:'POST',body:'{}'})).status,405);

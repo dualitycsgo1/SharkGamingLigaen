@@ -1,5 +1,15 @@
 # LHM HUD ændringer
 
+## 1.4.0 · 7. december 2026
+
+- Scoreboardet viser seks items og trinket pr. spiller med lokale Riot-ikoner, antal og faste slots. Køb, salg og flytninger følger den lokale Live Client API. Ukendt itemdata markeres særskilt og forveksles ikke med tomt inventory.
+- Scoreboardet er fortsat 900 px bredt ved skærmens bund, nu 300 px højt med en helt uigennemsigtig baggrund. Navne og statistik bevarer deres 16 px tekst; ind- og udanimationer er bevaret.
+- CS kan opdateres enkeltvis fra LHM's eksisterende OCR, når det native scoreboard kan aflæses. Tallet skal passe til Riots friske interval på ti CS. Ellers vises Riots værdi; ingen ekstra API-kald eller OCR startes. LHM har ikke et særskilt tidsstempel på hvert OCR-tal, så præcis løbende CS kan ikke garanteres ved skjult scoreboard eller replayhop.
+- Windows-pakke 1.1 genbruger en åben LHM og starter HUD via dens lokale API. Opstart er beskyttet mod dobbelklik og starter ikke en ekstra instans, når porte 1349, 1386 eller 10086 er optaget.
+- Den illustrerede guide forklarer opdatering af både HUD og statistikdel. Stop den gamle statistikdel før start af den nye pakke; VPS'en skal ikke genstartes for disse ændringer.
+
+Verificeret med 273 automatiske tests, Windows PowerShell 5.1-opstartstest inklusive samtidige starter og browserkontrol af scoreboardet i 1920×1080. Live-kampen var ikke tilgængelig under denne test; import og endelig spilkontrol foretages af produceren.
+
 ## 1.3.1 · 5. december 2026
 
 - Ctrl+Alt+F6 viser/skjuler objective-timere, og der er en tilsvarende LHM-indstilling. Tracking fortsætter, mens de er skjult.
