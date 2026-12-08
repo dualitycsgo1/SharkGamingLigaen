@@ -1,1 +1,1 @@
-{"name":"shark-lhm-hud","version":"1.4.0","private":true,"type":"module","scripts":{"pack":"node build.mjs"},"dependencies":{"socket.io-client":"2.4.0","parseuri":"file:./vendor/parseuri-compat"},"devDependencies":{"esbuild":"0.28.2","fflate":"0.8.3"},"overrides":{"parseuri":"$parseuri"}}
+{"name":"shark-lhm-hud","version":"1.5.0","private":true,"type":"module","scripts":{"pack":"node build.mjs"},"dependencies":{"socket.io-client":"2.4.0","parseuri":"file:./vendor/parseuri-compat"},"devDependencies":{"esbuild":"0.28.2","fflate":"0.8.3"},"overrides":{"parseuri":"$parseuri"}}

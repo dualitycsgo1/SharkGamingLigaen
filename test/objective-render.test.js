@@ -49,7 +49,7 @@ test('Both objective sides retain fixed parents and use the shared seven-second 
 test('Game mode combines scoreboard and objective events while hidden/draft mode suppresses event graphics',()=>{
  const props={context,telemetry:{status:'IN_PROGRESS',game:{gameTime:600},statistics,players:[]},server:'http://127.0.0.1:3000',settings:{scoreboard:true},events:[event]};
  const html=renderHud(props);
- assert.match(html,/MATCH STATISTICS/);assert.match(html,/data-key="event-objective-1"/);assert.match(html,/gold-lead">\+2\.0k/);
+ assert.match(html,/data-key="scoreboard"/);assert.match(html,/data-key="event-objective-1"/);assert.match(html,/gold-lead">\+2\.0k/);
  assert.equal(renderHud({...props,settings:{hidden:true}}),'');
  assert.doesNotMatch(renderHud({...props,variant:'draft'}),/event-objective-1/);
  const index=readFileSync(new URL('../lhm/hud/index.html',import.meta.url),'utf8');

@@ -16,7 +16,8 @@ import {readFileSync,writeFileSync,mkdirSync,renameSync,existsSync} from 'node:f
 import {fileURLToPath} from 'node:url';
 import {resolve,extname,sep,posix} from 'node:path';
 import {timingSafeEqual} from 'node:crypto';
-import {defaults,apply,parseRoom,fromDrafter,draftFields,channels} from './lib/state.js';
+import {defaults,apply,parseRoom,fromDrafter,channels} from './lib/state.js';
+import {applyDraftBridge} from './lib/draft-bridge.js';
 const root=fileURLToPath(new URL('.',import.meta.url));
 const host=process.env.HOST||'127.0.0.1', port=Number(process.env.PORT||3000), controlToken=process.env.CONTROL_TOKEN||'';
 const dir=resolve(process.env.DATA_DIR||resolve(root,'.data'));mkdirSync(dir,{recursive:true});
@@ -94,11 +95,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/api/bridge-config'){if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});return json(res,200,{room:state.setup?.room||'',game:state.setup?.game||1});}
   if(req.method==='POST'&&url.pathname==='/api/bridge'){
    if(!equal(req.headers.authorization,`Bearer ${bridgeToken}`))return json(res,401,{error:'Forkert bridge-nøgle'});
-   const b=await body(req),room=parseRoom(b.room),game=Number(b.game);if(!Number.isInteger(game)||game<1||game>5)throw Error('Ugyldigt spil');
-   const data=draftFields(b.data),next=structuredClone(state);next.bridge={room,game,data,provider:b.provider==='worker'?'worker':'extension',receivedAt:Date.now()};
-   for(const bus of ['preview','program']){const s=next[bus].studio;if(s.source==='bridge'&&s.room===room&&s.game===game&&(bus==='preview'||s.follow)){Object.assign(s,data,s.production?{team1:s.team1,team2:s.team2}:{});if(s.league){if(s.league.team1?.name!==s.team1)s.league.team1=null;if(s.league.team2?.name!==s.team2)s.league.team2=null;}}}
-   // Heartbeats should not invalidate the editor's optimistic revision.
-   if(JSON.stringify(next.preview)!==JSON.stringify(state.preview)||JSON.stringify(next.program)!==JSON.stringify(state.program))next.revision++;
+   const next=applyDraftBridge(state,await body(req));
    save(next);return json(res,200,{ok:true});
   }
   if(req.method==='POST'){

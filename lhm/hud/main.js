@@ -8,8 +8,14 @@ import {withLivePlayerStats} from './player-stats.js';
 import {createHudControls} from './controls.js';
 import {createObjectiveTimerTracker} from './objective-timers.js';
 import {hudFreshness} from './freshness.js';
+import {createDraftLockMotion,createDraftObservationGate} from '../../public/draft-motion.js';
+import {createLhmDraftObservation} from './draft-state.js';
 const query=new URLSearchParams(location.search),root=document.querySelector('#hud');
 const updateHud=createHudView(root);
+const draftMotion=createDraftLockMotion(root);
+const draftObservation=createLhmDraftObservation(),draftObservationGate=createDraftObservationGate();
+let draftObservedAt=0;
+let draftDataReady=false;
 const objectiveTracker=createObjectiveTracker();
 const objectiveQueue=createObjectiveQueue({onChange:()=>{if(!stopped)render();}});
 const controls=createHudControls();
@@ -84,14 +90,18 @@ async function tick(){
    telemetry={status,picks,players:[],game:null,statistics:null};
   }else telemetry={status,game:null,statistics:null,players:[]};
   receivedAt=Date.now();
+  if(telemetry.status==='CHAMP_SELECT')draftObservedAt=draftObservation.update(telemetry.picks,receivedAt);
+  else{draftObservation.reset();draftObservedAt=0;}
+  draftDataReady=true;
   updateObjectiveEvents(telemetry,receivedAt);
  }catch{
+  draftDataReady=false;
   // A transient read failure must neither replay a capture nor cut its visible
   // seven-second announcement short. Drop waiting messages and rebase on recovery.
   objectiveTracker.suspend();objectiveQueue.clearPending();
  }
  finally{if(!stopped){render();poll=setTimeout(tick,250);}}
 }
-function render(){syncObjectiveState();const now=Date.now(),freshness=hudFreshness({now,telemetryAt:receivedAt,metadataAt});const events=objectiveQueue.getActive();const live=withLivePlayerStats(telemetry,playerStats,{now,receivedAt:playerStatsAt,telemetryReceivedAt:receivedAt});const objectiveTimers=objectiveTimerTracker.update({context,telemetry,now,stale:freshness.localStale,schedules:settings.disable_first_spawn_timers!==true});const html=renderHud({context,telemetry:live,server,settings,...freshness,objectiveTimers,variant:query.get('variant')||'',events,now});if(html!==lastHTML){updateHud(html);lastHTML=html;}root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
+function render(){syncObjectiveState();const now=Date.now(),freshness=hudFreshness({now,telemetryAt:receivedAt,metadataAt});const events=objectiveQueue.getActive();const live=withLivePlayerStats(telemetry,playerStats,{now,receivedAt:playerStatsAt,telemetryReceivedAt:receivedAt});const objectiveTimers=objectiveTimerTracker.update({context,telemetry,now,stale:freshness.localStale,schedules:settings.disable_first_spawn_timers!==true});const html=renderHud({context,telemetry:live,server,settings,...freshness,objectiveTimers,telemetryAt:draftObservedAt,variant:query.get('variant')||'',events,now});if(html!==lastHTML){updateHud(html);lastHTML=html;}const observation=draftObservationGate.update({observedAt:draftObservedAt,now,connected:draftDataReady});if(observation.baseline)draftMotion.reset();draftMotion.update({scope:`${context?.id||''}:${context?.game||''}:${telemetry?.picks?.gameId||''}`,active:!!context&&!settings.hidden&&observation.active&&!freshness.localStale&&telemetry?.status==='CHAMP_SELECT'});root.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
 addEventListener('resize',render);addEventListener('pagehide',()=>{stopped=true;clearTimeout(poll);clearTimeout(statsPoll);resetObjectives();metadataEvents?.close();socket.close();});
 connectMetadata(query.get('server')||'http://127.0.0.1:3000');tick();tickPlayerStats();

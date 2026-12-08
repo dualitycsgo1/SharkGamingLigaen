@@ -13,6 +13,43 @@ async function start(dir){const child=spawn(process.execPath,['server.js'],{cwd:
 async function stop(child){await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});}
 function sseMessages(reader){let pending='';const decoder=new TextDecoder();return async()=>{while(!pending.includes('\n\n')){const {value,done}=await reader.read();if(done)throw Error('SSE ended before the expected update');pending+=decoder.decode(value,{stream:true});}const end=pending.indexOf('\n\n'),event=pending.slice(0,end);pending=pending.slice(end+2);return JSON.parse(event.replace(/^data: /,''));};}
 
+test('Draft clock HTTP heartbeats publish fresh samples without conflicting with producer edits',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'shark-draft-clock-'));let running;
+ try{
+  const initial=defaults(),data={team1:'Blue',team2:'Red',phase:'PICK / BAN',bluePicks:['Ahri','','','',''],redPicks:Array(5).fill(''),blueBans:Array(5).fill(''),redBans:Array(5).fill(''),bluePickLocks:[false,false,false,false,false],redPickLocks:Array(5).fill(false)};
+  for(const bus of ['preview','program'])Object.assign(initial[bus].studio,{...data,source:'bridge',room:'selected-room',game:1,follow:true});
+  await writeFile(join(dir,'state.json'),JSON.stringify(initial));running=await start(dir);const {origin}=running;
+  const send=async sample=>{
+   const response=await fetch(origin+'/api/bridge',{method:'POST',headers:{Authorization:`Bearer ${bridge}`,'Content-Type':'application/json'},body:JSON.stringify({room:'selected-room',game:1,data:sample})});
+   assert.equal(response.status,200,await response.text());
+  };
+  const before=await(await authorizedFetch(origin+'/api/state')).json();
+  const clock={side:'red',action:'ban',slot:3,remaining:27,receivedAt:9999999999999,private:'excluded'};
+  await send({...data,draftClock:clock});
+  const first=await(await fetch(origin+'/api/output/state?channel=studio')).json();
+  assert.equal(first.revision,before.revision);assert.equal(first.program.studio.draftClock.remaining,27);
+  assert.ok(first.program.studio.draftClock.receivedAt<=first.serverTime);
+  assert.deepEqual(Object.keys(first.program.studio.draftClock).sort(),['action','receivedAt','remaining','side','slot']);
+  await send({...data,draftClock:{...clock,remaining:26}});
+  const second=await(await authorizedFetch(origin+'/api/state')).json();
+  assert.equal(second.revision,before.revision);assert.equal(second.preview.studio.draftClock.remaining,26);
+  // An editor opened before both clock updates can still save with its revision.
+  const stage=await authorizedFetch(origin+'/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'stage',channel:'studio',revision:before.revision,scene:before.preview.studio})});
+  assert.equal(stage.status,200,await stage.text());
+  const edited=await(await authorizedFetch(origin+'/api/state')).json();
+  await send({...data,bluePickLocks:[true,false,false,false,false],draftClock:{...clock,remaining:25}});
+  const locked=await(await authorizedFetch(origin+'/api/state')).json();assert.equal(locked.revision,edited.revision+1);
+  // An older extension provides no clock and no confirmation metadata.
+  const {bluePickLocks,redPickLocks,...legacy}=data;await send(legacy);
+  const cleared=await(await fetch(origin+'/api/output/state?channel=studio')).json();
+  assert.equal(cleared.program.studio.draftClock,null);assert.deepEqual(cleared.program.studio.bluePickLocks,Array(5).fill(null));
+ }finally{
+  if(running&&running.child.exitCode===null)await stop(running.child);
+  const absolute=resolve(dir);assert.ok(absolute.startsWith(resolve(tmpdir())+sep)&&absolute.split(sep).at(-1).startsWith('shark-draft-clock-'));
+  await rm(absolute,{recursive:true,force:true});
+ }
+});
+
 test('Global countdown migrates the live deadline, broadcasts edits and survives TAKE, blackout and restart',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'shark-countdown-'));let running;
  try{

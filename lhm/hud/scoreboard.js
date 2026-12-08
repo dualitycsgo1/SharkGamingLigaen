@@ -1,19 +1,12 @@
 import {champions} from '../../public/champions.js';
-import {pairPlayers,teamStats,roleId,serverOrigin} from './model.js';
+import {pairPlayers,roleId,serverOrigin} from './model.js';
 import {itemInfo} from './items.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const number=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?Math.floor(value):'—';
-const gold=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?`${(value/1000).toFixed(1)}k`:'—';
 const roles=['top','jungle','mid','bot','support'];
 const rank=player=>{const index=roles.indexOf(roleId(player.role));return index<0?roles.length:index;};
 const identity=player=>String(player.riotId||(player.riotIdGameName?`${player.riotIdGameName}#${player.riotIdTagLine||''}`:player.summonerName)||player.championName||'').trim().normalize('NFC').toLocaleLowerCase('en-US');
-
-function teamLogo(team,origin){
- const path=team?.logo;
- if(!origin||typeof path!=='string'||!/^\/assets\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|jpg|webp|svg)$/.test(path)||path.split('/').includes('..'))return '';
- return `<img class="scoreboard__team-logo" data-key="team-logo-image" src="${esc(origin+path)}" alt="">`;
-}
 
 function playerItems(player){
  const known=Array.isArray(player?.items)&&player.items.length===7;
@@ -51,14 +44,12 @@ export function renderScoreboard({context,telemetry,server}){
  let origin='';try{origin=serverOrigin(server);}catch{/* Missing server leaves text and statistics readable. */}
  const players=pairPlayers(telemetry?.players,context);
  const team=side=>{
-  const info=context[side],stats=teamStats(telemetry?.statistics,side);
   const roster=players.filter(player=>player.side===side).sort((a,b)=>rank(a)-rank(b)||identity(a).localeCompare(identity(b))).slice(0,5);
-  const mark=teamLogo(info,origin)||`<span class="scoreboard__team-initials" data-key="team-initials">${esc((info.short||info.name||'').slice(0,3))}</span>`;
+  const sideLabel=side==='blue'?'Blue side':'Red side';
   const label=(key,text)=>`<span class="scoreboard__column scoreboard__column--${key}" role="columnheader" data-key="column:${key}">${text}</span>`;
-  return `<section class="scoreboard__team scoreboard__team--${side}" data-key="team:${side}" aria-label="${esc(info.name)}">
-   <header class="scoreboard__team-header" data-key="team-header"><span class="scoreboard__team-mark" data-key="team-mark">${mark}</span><strong class="scoreboard__team-name" data-key="team-name">${esc(info.name)}</strong><span class="scoreboard__team-total scoreboard__team-total--gold" data-key="team-gold"><b data-key="value">${gold(stats.gold)}</b><span data-key="label">GOLD</span></span><span class="scoreboard__team-total scoreboard__team-total--kills" data-key="team-kills"><b data-key="value">${number(stats.kills)}</b><span data-key="label">KILLS</span></span></header>
-   <div class="scoreboard__roster" role="table" aria-label="${esc(info.name)} spillere" data-key="roster"><div class="scoreboard__columns" role="row" data-key="columns"><span class="scoreboard__column scoreboard__column--player" role="columnheader" data-key="column:player">PLAYER / ITEMS</span>${label('kills','K')}${label('deaths','D')}${label('assists','A')}${label('cs','CS')}</div><div role="rowgroup" data-key="players">${Array.from({length:5},(_,index)=>playerRow(roster[index],side,index,origin)).join('')}</div></div>
+  return `<section class="scoreboard__team scoreboard__team--${side}" data-key="team:${side}" aria-label="${sideLabel}">
+   <div class="scoreboard__roster" role="table" aria-label="${sideLabel} spillere" data-key="roster"><div class="scoreboard__columns" role="row" data-key="columns">${label('kills','K')}${label('deaths','D')}${label('assists','A')}${label('cs','CS')}</div><div role="rowgroup" data-key="players">${Array.from({length:5},(_,index)=>playerRow(roster[index],side,index,origin)).join('')}</div></div>
   </section>`;
  };
- return `<section class="scoreboard" data-key="scoreboard" aria-label="Scoreboard"><div class="scoreboard__strap" data-key="strap"><span data-key="league">${esc(context.league)}</span><strong data-key="title">MATCH STATISTICS</strong><span data-key="game">GAME ${number(context.game)}</span></div><div class="scoreboard__teams" data-key="teams">${team('blue')}${team('red')}</div></section>`;
+ return `<section class="scoreboard" data-key="scoreboard" aria-label="Scoreboard"><div class="scoreboard__teams" data-key="teams">${team('blue')}${team('red')}</div></section>`;
 }

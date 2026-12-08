@@ -71,9 +71,18 @@
 .draft-topline{border:0;background:#050d20ed}
 .draft-side{padding:12px 0 0;background:none;border-top-width:3px}
 .draft-side>header{padding:10px 18px;margin:0;background:#050d20ed}
+.draft-side>header>strong{min-width:0;overflow-wrap:anywhere}
+.draft-clock{display:flex;align-items:center;justify-content:center;gap:10px;min-width:100px;border-left:1px solid #799aca66;padding:0 12px;color:#dcecff;flex-shrink:0}
+.draft-clock>span{font-size:12px;font-weight:700;letter-spacing:1px;color:#9eb8e5}.draft-clock>strong{font-size:30px!important;line-height:1;font-variant-numeric:tabular-nums;flex:none!important}
+.red .draft-clock{color:#2cf3ee}.red .draft-clock>span{color:#a7eae4}.team-head .draft-clock{margin-left:auto}
 .draft-picks{gap:3px}.draft-slot{height:235px;border:0;background:#08142b}
 .draft-slot>span{display:none}.draft-slot>strong{margin-top:auto}
 .draft-bans{margin-top:5px;gap:4px;background:#050d20ed;padding:8px 10px}
+.draft-side{--draft-lock-color:#6596ff}.draft-side.red{--draft-lock-color:#2cf3ee}
+.draft-slot .draft-lock-sweep,.draft-slot .draft-lock-accent{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0}
+.draft-slot .draft-lock-sweep{inset:-12% auto -12% -10%;width:65%;background:linear-gradient(90deg,transparent,#ddffffc9,transparent);transform:translateX(-150%) skewX(-18deg);mix-blend-mode:screen}
+.draft-slot .draft-lock-accent{box-shadow:inset 0 0 0 2px var(--draft-lock-color),inset 0 -18px 35px -22px #d4ffff;background:linear-gradient(0deg,#2cf3ee18,transparent 36%)}
+@media(prefers-reduced-motion:reduce){.draft-slot .draft-lock-sweep,.draft-slot .draft-lock-accent{display:none}.draft-slot,.draft-slot .champion-art{animation:none!important;transition:none!important}}
 .studio-match{border:0;border-top:3px solid #2cf3ee}
 
 /* Riot role silhouettes, alongside labels in Shark cyan. */

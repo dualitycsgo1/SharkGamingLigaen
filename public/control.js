@@ -6,6 +6,7 @@ import {mergeControllerState} from './control-state.js';
 import {createBridgeStatus} from './bridge-status.js';
 import {createSessionClient} from './session-client.js';
 import {mountServerSettings} from './server-settings.js';
+import {writeDraftImport,readDraftFormLocks} from './draft-form.js';
 const sessionClient=createSessionClient({onUnauthorized:()=>{document.body.hidden=true;}});
 async function startControl(){
  const signedIn=await sessionClient.requireSession();if(!signedIn)return;
@@ -53,13 +54,13 @@ function renderEditor(){
  $('#discard').onclick=()=>{dirty=false;renderEditor();flags();notice();};
  document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=async()=>{if(dirty){notice('Opdatér preview eller genindlæs felterne, før du skifter grafik.');return;}await action('stage',{scene:{...state.preview.pause,screen:b.dataset.screen}});});
  if($('#bridge-help'))$('#bridge-help').onclick=openSettings;
- if($('#import-draft'))$('#import-draft').onclick=async()=>{try{const f=new FormData($('#scene-form'));notice('Henter afsluttet draft…');const result=await post('/api/drafter',{room:f.get('room'),game:Number(f.get('game'))});for(const [k,v]of Object.entries(result.data)){if(Array.isArray(v))v.forEach((value,i)=>$('#scene-form').elements[k+i].value=value);else $('#scene-form').elements[k].value=v;}$('#scene-form').elements.source.value='manual';dirty=true;flags();notice('Import hentet. Opdatér preview, kontrollér grafikken og tryk TAKE.');}catch(e){notice(e.message);}};
+ if($('#import-draft'))$('#import-draft').onclick=async()=>{try{const f=new FormData($('#scene-form'));notice('Henter afsluttet draft…');const result=await post('/api/drafter',{room:f.get('room'),game:Number(f.get('game'))});writeDraftImport($('#scene-form'),result.data);dirty=true;flags();notice('Import hentet. Opdatér preview, kontrollér grafikken og tryk TAKE.');}catch(e){notice(e.message);}};
  if(channel!=='ingame')mountLeagueControls({root:$('#league-controls'),form:$('#scene-form'),scene:s,channel,post,onChange:()=>{dirty=true;flags();}});
  tick();
 }
 function readForm(){const f=new FormData($('#scene-form')),s=structuredClone(state.preview[channel]);for(const k of Object.keys(s)){if(f.has(k)&&!Array.isArray(s[k])&&typeof s[k]!=='object')s[k]=typeof s[k]==='number'?Number(f.get(k)):f.get(k);}
  if(channel==='pause')s.showTimer=f.has('showTimer');
- if(channel==='studio'){s.follow=f.has('follow');for(const k of ['bluePicks','redPicks','blueBans','redBans'])s[k]=Array.from({length:5},(_,i)=>f.get(k+i));}
+ if(channel==='studio'){s.follow=f.has('follow');for(const k of ['bluePicks','redPicks','blueBans','redBans'])s[k]=Array.from({length:5},(_,i)=>f.get(k+i));Object.assign(s,readDraftFormLocks($('#scene-form'),s,state.preview.studio));}
  if(channel==='ingame'){s.enabled=f.has('enabled');s.playlist=f.getAll('banner');s.startedAt=Date.now();}
  if(channel!=='ingame')s.selection=readLeagueSelection($('#scene-form'));
  return s;}

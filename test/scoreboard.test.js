@@ -15,7 +15,7 @@ test('Scoreboard renders mirrored teams, five rows each and separate live statis
  assert.match(html,/<section class="scoreboard" data-key="scoreboard"/);
  assert.equal((html.match(/class="scoreboard__row[ "]/g)||[]).length,10);
  assert.equal((html.match(/data-key="team:(?:blue|red)"/g)||[]).length,2);
- assert.match(html,/data-key="team-gold"><b data-key="value">35\.1k/);
+ for(const [key,label] of [['kills','K'],['deaths','D'],['assists','A'],['cs','CS']])assert.equal((html.match(new RegExp(`data-key="column:${key}">${label}</span>`,'g'))||[]).length,2);
  assert.match(html,/data-key="kills">3<\/span>/);
  assert.match(html,/data-key="deaths">1<\/span>/);
  assert.match(html,/data-key="assists">7<\/span>/);
@@ -24,6 +24,14 @@ test('Scoreboard renders mirrored teams, five rows each and separate live statis
  assert.match(html,/\/champions\/Aatrox\/icon/);
  assert.match(html,/assets\/roles\/top\.png/);
  assert.ok(html.indexOf('Top Tag')<html.indexOf('Mid Tag'));
+});
+
+test('Bottom scoreboard omits the team and match metadata already present in the top bar',()=>{
+ const html=render();
+ assert.doesNotMatch(html,/Blue Team|Red Team|1\. Division|GAME 2|MATCH STATISTICS|PLAYER \/ ITEMS|GOLD|KILLS/);
+ assert.doesNotMatch(html,/scoreboard__strap|scoreboard__team-header|scoreboard__team-logo|team-gold|team-kills|\/assets\/teams\//);
+ const changed=render({context:{...context,league:'Another division',game:8,blue:{...context.blue,name:'Different blue',short:'NEW',logo:'/assets/teams/new.png'},red:{...context.red,name:'Different red'}},telemetry:{...telemetry,statistics:{blue:{gold:90000,kills:50},red:{gold:85000,kills:40}}}});
+ assert.equal(changed,html);
 });
 
 test('Live player keys and order remain stable across API reordering and changing scores',()=>{
@@ -37,8 +45,7 @@ test('Live player keys and order remain stable across API reordering and changin
 test('Absent telemetry stays unknown and preserves five empty rows per side',()=>{
  const html=render({telemetry:null});
  assert.equal((html.match(/class="scoreboard__row is-empty"/g)||[]).length,10);
- assert.match(html,/data-key="team-gold"><b data-key="value">—/);
- assert.match(html,/data-key="team-kills"><b data-key="value">—/);
+ assert.equal((html.match(/data-key="(?:kills|deaths|assists|cs)">—</g)||[]).length,40);
  assert.doesNotMatch(html,/data-key="(?:kills|deaths|assists|cs)">0</);
  assert.equal(renderScoreboard({context:null}), '');
 });
@@ -75,7 +82,8 @@ test('Every scoreboard row has six item slots and a separate trinket, with local
  assert.doesNotMatch(html,/data-key="item-count" aria-hidden="true">0<\/span>/);
  assert.match(html,/background-image:url\('assets\/items\/item\d+\.png'\)/);
  assert.doesNotMatch(html,/background-image:url\('https?:/);
- assert.match(html,/data-key="team-gold"><b data-key="value">35\.1k/);
+ assert.match(html,/data-key="kills">3<\/span>/);
+ assert.match(html,/data-key="cs">156<\/span>/);
 });
 
 test('Unknown inventory is visibly different from a known empty inventory, without inventing items',()=>{

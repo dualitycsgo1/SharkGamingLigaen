@@ -1,6 +1,6 @@
 // Staggered broadcast entrances. Live values never restart the entire sequence.
 export function enterGraphic(root){
- if(!root)return;
+ if(!root||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
  const groups=[
   ['.broadcast-header,.overlay-heading,.draft-topline',0,420,0,'0 -16px'],
   ['.hero-team .club-logo,.lineup-identity .club-logo,.interview-emblem .club-logo',90,650,80,'0 32px'],

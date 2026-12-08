@@ -7,7 +7,7 @@ import {statsPackageFiles} from './build-stats-helper.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const {zipSync,unzipSync}=createRequire(new URL('../lhm/package.json',import.meta.url))('fflate');
-export const kitVersion='1.1.0';
+export const kitVersion='1.2.0';
 export const kitFolder='SharkGamingLigaen-Casterpakke';
 export const nodeRuntime=Object.freeze({
  version:'24.23.0',architecture:'win-x64',

@@ -1,5 +1,13 @@
 # LHM HUD ændringer
 
+## 1.5.0 · 8. december 2026
+
+- Scoreboardet er reduceret fra 900×300 til 900×240 px. Det viser kun de ti spillere, K/D/A/CS og seks items plus trinket. Holdnavne, holdtal, division, game-nummer, overskrifter og farvede linjer er fjernet fra bunden. Topbaren, 16 px tekst, item-størrelser, ind-/udanimation og den uigennemsigtige baggrund er bevaret.
+- Bekræftede champion-locks får en kort portræt- og lysanimation. Hover, første snapshot, genforbindelse og gentagne opdateringer genafspiller ikke tidligere locks. Billeder og animationers DOM-noder bevares under løbende opdateringer; reduced-motion respekteres.
+- Studio-draften viser den observerede resttid ved det aktive hold med PICK/BAN. Chrome-bridgen læser kun synlige timer-/slotmarkeringer; der opfindes ingen varighed eller fritløbende nedtælling. Ukendte og mere end fem sekunder gamle timerdata skjules. Draftens tidsopdateringer udløser ikke revisionskonflikter i controlleren.
+- LHM's champion select bruger klientens egne timer- og actionfelter. Hvis timerens hold ikke kan bestemmes sikkert, vises den centralt med fasen. Manglende/ugyldige/uendelige eller gamle timere skjules.
+- Windows-pakke 1.2.0 indeholder Chrome-bridge 1.2.0 og en opdateret billedguide. Udvidelsen og Drafter-fanen skal genindlæses efter opdatering; Studio-browserkilden genindlæses for at hente den nye renderer.
+
 ## 1.4.0 · 7. december 2026
 
 - Scoreboardet viser seks items og trinket pr. spiller med lokale Riot-ikoner, antal og faste slots. Køb, salg og flytninger følger den lokale Live Client API. Ukendt itemdata markeres særskilt og forveksles ikke med tomt inventory.

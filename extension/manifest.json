@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Shark Ligaen \u00b7 Draft Bridge",
-  "version": "1.1.0",
-  "description": "Sender synlige picks og bans fra dit valgte Drafter-room til Shark Control.",
+  "version": "1.2.0",
+  "description": "Sender synlige picks, bans, låsninger og drafttimer fra dit valgte Drafter-room til Shark Control.",
   "permissions": [
     "storage",
     "scripting"
